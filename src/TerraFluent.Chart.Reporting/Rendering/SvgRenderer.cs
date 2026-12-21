@@ -441,6 +441,18 @@ sb.AppendLine($"  <rect aria-hidden=\"true\" width=\"{svgWidth}\" height=\"{svgH
                 return Math.Max(PaddingLeftDefault, Math.Min(catNeeded, cap));
             }
 
+            // Gantt charts draw task names in the same gutter, anchored at PaddingLeft − 8.
+            int maxTaskLen = 0;
+            foreach (var s in options.Series)
+                if (s.Visible && s.Type == ChartType.Gantt)
+                    foreach (var task in s.GanttData)
+                        maxTaskLen = Math.Max(maxTaskLen, task.Name?.Length ?? 0);
+            if (maxTaskLen > 0)
+            {
+                int taskNeeded = (int)Math.Ceiling(maxTaskLen * AxisLabelPx(options) * 0.6) + 14;
+                return Math.Max(PaddingLeftDefault, Math.Min(taskNeeded, cap));
+            }
+
             // Vertical charts (column/line/area/…): the numeric Y-axis tick labels grow LEFTWARD
             // from x = PaddingLeft − 6. Reserve room for the widest label plus the rotated axis
             // title band so wide labels (e.g. "1,234,567") never overlap the Y-axis title.
