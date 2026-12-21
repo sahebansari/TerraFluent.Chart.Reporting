@@ -4218,6 +4218,37 @@ public class ChartBuilderTests
     }
 
     [Fact]
+    public void Gantt_LongTaskNames_WidenLeftGutter()
+    {
+        const string longName = "Customer acceptance testing";
+
+        static string Render(string name) => ChartBuilder.Create()
+            .AsStatic()
+            .Size(750, 420)
+            .Series(s => s.AddGantt("Project", new[]
+            {
+                new GanttTask { Name = name, Start = 0, End = 5 },
+                new GanttTask { Name = "QA", Start = 4, End = 9 },
+            }))
+            .RenderToSvg();
+
+        string wide = Render(longName);
+        string narrow = Render("Design");
+
+        SvgAssert.WellFormedAndContains(wide, longName);
+        Assert.True(VerticalAxisLineX(wide) > VerticalAxisLineX(narrow),
+            "Expected the left gutter to widen for long Gantt task names.");
+
+        // The name is anchored at its right end, so it needs its own width (12px text, about
+        // 0.6em per character) between that point and the left edge of the canvas.
+        var label = System.Text.RegularExpressions.Regex.Match(
+            wide, "<text class=\"axis-label\" x=\"(\\d+)\"[^>]*text-anchor=\"end\"[^>]*>" + longName + "<");
+        Assert.True(label.Success, "Expected the task name to be drawn as an end-anchored axis label.");
+        Assert.True(int.Parse(label.Groups[1].Value) >= longName.Length * 12 * 0.6,
+            "Expected the whole task name to fit inside the canvas.");
+    }
+
+    [Fact]
     public void Sankey_RendersNodesAndLinks()
     {
         var nodes = new[]
