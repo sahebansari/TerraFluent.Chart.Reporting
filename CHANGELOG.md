@@ -4,7 +4,7 @@ All notable changes to TerraFluent.Chart.Reporting are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
-## [2.1.1] — Unreleased
+## [2.1.1] — 2026-12-21
 
 Correctness fixes only: no API is added, changed or removed. Several charts were drawn wrongly and
 now look different, so re-check any pixel-exact snapshots after upgrading.
