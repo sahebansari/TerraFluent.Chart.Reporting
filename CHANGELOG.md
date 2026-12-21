@@ -52,6 +52,9 @@ now look different, so re-check any pixel-exact snapshots after upgrading.
 - **Tick labels are exact and distinct.** Close ticks no longer show the same rounded number, and very
   small ones no longer read 0. A tick interval far too small for its range is capped at 1,000 ticks
   instead of drawing every one of possibly millions.
+- **Gantt task names.** Names longer than about 10 characters were cut off at the left edge. The
+  left margin now widens to fit the longest name, up to 45% of the chart width, as it already does
+  for horizontal bar charts. Charts with names of 8 characters or fewer look the same as before.
 - **Title and subtitle alignment.** `Align` was ignored; `"left"` and `"right"` now work.
 - **Chinese, Japanese and Korean text.** Full-width characters are measured at their real width, so
   labels, legends, titles and tooltips no longer overlap or run off the chart.
@@ -66,13 +69,6 @@ now look different, so re-check any pixel-exact snapshots after upgrading.
 
 - The tests run on net6.0, net8.0 and net10.0, and against both netstandard builds. Reference pictures
   in `tests/TerraFluent.Chart.Reporting.Tests/Golden` catch unintended changes to the look of a chart.
-## [Unreleased]
-
-### Fixed
-
-- **Gantt task names.** Names longer than about 10 characters were cut off at the left edge. The
-  left margin now widens to fit the longest name, up to 45% of the chart width, as it already does
-  for horizontal bar charts. Charts with names of 8 characters or fewer look the same as before.
 
 ## [2.1.0] — 2026-10-11
 
@@ -151,6 +147,5 @@ zero external dependencies, and targets `netstandard2.0`, `netstandard2.1`, `net
 `net10.0`.
 
 [2.1.1]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.1.0...v2.1.1
-[Unreleased]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.1.0...HEAD
 [2.1.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/releases/tag/v2.0.0
