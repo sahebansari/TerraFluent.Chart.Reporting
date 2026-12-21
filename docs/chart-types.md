@@ -845,6 +845,8 @@ string svg = ChartBuilder.Create()
 
 **`GanttTask` properties:** `Name`, `Start`, `End`, optional `Color`, optional `Label`.
 
+The left margin widens to fit the longest task name, up to 45% of the chart width.
+
 ---
 
 ## 25. Sankey

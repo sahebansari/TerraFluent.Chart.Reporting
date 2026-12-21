@@ -4,6 +4,14 @@ All notable changes to TerraFluent.Chart.Reporting are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Gantt task names.** Names longer than about 10 characters were cut off at the left edge. The
+  left margin now widens to fit the longest name, up to 45% of the chart width, as it already does
+  for horizontal bar charts. Charts with names of 8 characters or fewer look the same as before.
+
 ## [2.1.0] — 2026-10-11
 
 This release adds API and changes visual defaults; nothing is removed or broken. Charts look
@@ -80,5 +88,6 @@ Static, Animated (SMIL) and Interactive (JS). It ships with 18 built-in themes, 
 zero external dependencies, and targets `netstandard2.0`, `netstandard2.1`, `net6.0`, `net8.0` and
 `net10.0`.
 
+[Unreleased]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.1.0...HEAD
 [2.1.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/releases/tag/v2.0.0
