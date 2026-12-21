@@ -259,7 +259,7 @@ namespace TerraFluent.Chart.Reporting.Builder
             System.Threading.CancellationToken cancellationToken = default);
 #endif
 
-        /// <summary>Appends a data table below the chart showing the raw series values per category.</summary>
+        /// <summary>Appends a data table below the chart showing the exact series values per category.</summary>
         IChartBuilder ShowDataTable(int rowHeight = 20, int fontSize = 10);
 
         // ------------------------------------------------------------------ accessibility / localization
@@ -270,7 +270,7 @@ namespace TerraFluent.Chart.Reporting.Builder
         /// <summary>Overrides the auto-generated accessible description (SVG &lt;desc&gt; element).</summary>
         IChartBuilder AriaDescription(string description);
 
-        /// <summary>Sets the display culture for axis tick-label number formatting and the SVG lang attribute.</summary>
+        /// <summary>Sets the display culture for every number drawn on the chart and the SVG lang attribute.</summary>
         IChartBuilder Culture(System.Globalization.CultureInfo culture);
 
         /// <summary>Sets the display culture by name (e.g. "de-DE", "ar-SA", "fr-FR").</summary>

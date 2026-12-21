@@ -4,13 +4,71 @@ All notable changes to TerraFluent.Chart.Reporting are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.1.1] — 2026-12-21
+
+Correctness fixes only: no API is added, changed or removed. Several charts were drawn wrongly and
+now look different, so re-check any pixel-exact snapshots after upgrading.
 
 ### Fixed
 
+- **Marks now line up with their axis.** Every series, plot band, plot line and annotation uses the
+  same scale as the tick labels. These cases were off:
+  - Bubble charts with several series, categories, an inverted or logarithmic axis, or a secondary
+    axis. All bubble series now also share one size scale.
+  - Stacked columns, bars and areas with negative values, an inverted axis or a logarithmic axis.
+  - Waterfall charts, whose axis was sized from the single steps instead of the running total.
+  - Columns, areas, ranges, plot bands and annotations on an inverted axis.
+  - Candlestick, OHLC and box plots on a logarithmic axis.
+  - X-axis ticks and annotations on charts without categories.
+- **Bar charts match column charts.**
+  - `ShowDataLabels()` labels bars.
+  - Bars honour the tick interval, the display culture, hidden axes, and logarithmic or inverted axes.
+  - Axes and grid lines are drawn once, behind the bars, instead of once per series.
+  - Stacked bars honour an explicit range and show axis titles, plot lines and percent signs.
+  - A hidden series no longer reserves a slot or stretches the axis, in bar and column charts alike.
+- **`Fork()` and `Clone()` copy everything.** Several options were left behind, among them
+  `HideCredits()`, axis types, the data table and the culture. Copies, including those from `Build()`,
+  no longer share Gantt, Sankey or Parliament items with the original.
+- **Data table.**
+  - Values are exact. They were rounded to one decimal, so 0.04 was listed as 0.0.
+  - Values follow the chart culture and the series' data-label format.
+  - When there are more than 30 rows, a note says how many are missing.
+  - The table lists the longest series when there are no categories, leaves no blank strip when there
+    is nothing to list, and does not overlap the range selector.
+- **Tooltips and clicks (Interactive mode).**
+  - `OnPointClick` receives the exact value. It used to be parsed from the abbreviated tooltip text,
+    so 1,234,567 arrived as 1.2.
+  - Points can be clicked with tooltips turned off, in every chart type that has them.
+  - Shared and synchronised tooltips show the same text as the normal tooltip, and ranges show both
+    ends.
+  - Drill-down, synchronised tooltips, the range selector and Parliament tooltips work with names that
+    contain quotes, backslashes, `&` or `]]>`. Such names used to break the script or the whole SVG.
+  - The range selector redraws lines on the chart's own scale, including logarithmic, inverted and
+    secondary axes, and respects the gap policy.
+- **Culture.** `Culture()` now applies to data labels, tooltips, the data table and the accessible
+  description, not only to axis ticks.
+- **Fractions are no longer rounded to one decimal.** This affected opacities, gradient stops,
+  animation durations, and gauge and ring arcs: a fill opacity of 0.25 was drawn as 0.3.
+- **Tick labels are exact and distinct.** Close ticks no longer show the same rounded number, and very
+  small ones no longer read 0. A tick interval far too small for its range is capped at 1,000 ticks
+  instead of drawing every one of possibly millions.
 - **Gantt task names.** Names longer than about 10 characters were cut off at the left edge. The
   left margin now widens to fit the longest name, up to 45% of the chart width, as it already does
   for horizontal bar charts. Charts with names of 8 characters or fewer look the same as before.
+- **Title and subtitle alignment.** `Align` was ignored; `"left"` and `"right"` now work.
+- **Chinese, Japanese and Korean text.** Full-width characters are measured at their real width, so
+  labels, legends, titles and tooltips no longer overlap or run off the chart.
+- **NaN and infinity.** They are treated as missing without shifting later points to another
+  category, and rendering no longer changes the options passed in.
+- **Data quality checks.**
+  - `AnalyzeDataQuality()` no longer reports bubble, range, Gantt and similar series as empty, so they
+    work with `ThrowOnDataQualityErrors()`.
+  - Dates that share a label, such as "Jan 2026", are no longer reported as duplicate categories.
+
+### Internal
+
+- The tests run on net6.0, net8.0 and net10.0, and against both netstandard builds. Reference pictures
+  in `tests/TerraFluent.Chart.Reporting.Tests/Golden` catch unintended changes to the look of a chart.
 
 ## [2.1.0] — 2026-10-11
 
@@ -88,6 +146,6 @@ Static, Animated (SMIL) and Interactive (JS). It ships with 18 built-in themes, 
 zero external dependencies, and targets `netstandard2.0`, `netstandard2.1`, `net6.0`, `net8.0` and
 `net10.0`.
 
-[Unreleased]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.1.0...HEAD
+[2.1.1]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/releases/tag/v2.0.0

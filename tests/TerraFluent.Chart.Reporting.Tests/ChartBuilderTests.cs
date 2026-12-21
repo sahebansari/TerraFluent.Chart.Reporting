@@ -1421,7 +1421,8 @@ public class ChartBuilderTests
         Assert.Contains("#AABBCC", svg);
     }
 
-    // H1 — Async render APIs (net8 target in test project)
+    // H1 — Async render APIs
+#if LIBRARY_NET6_OR_GREATER
     [Fact]
     public async System.Threading.Tasks.Task RenderToStreamAsync_WritesBytes()
     {
@@ -1484,6 +1485,7 @@ public class ChartBuilderTests
         await Assert.ThrowsAsync<ArgumentNullException>(() =>
             ChartBuilder.Create().RenderToStreamAsync(null!));
     }
+#endif
 
     // -----------------------------------------------------------------------
     // Sprint C — Polish, Robustness & Feature Completeness
@@ -1839,7 +1841,7 @@ public class ChartBuilderTests
 
     // ---- Async render methods on IChartBuilder ------------------------------
 
-#if NET6_0_OR_GREATER
+#if LIBRARY_NET6_OR_GREATER
     [Fact]
     public async System.Threading.Tasks.Task IChartBuilder_RenderToStreamAsync_WritesBytes()
     {
@@ -4098,7 +4100,7 @@ public class ChartBuilderTests
         Assert.Contains("<svg", svg);
     }
 
-#if NET6_0_OR_GREATER
+#if LIBRARY_NET6_OR_GREATER
     [Fact]
     public void ToJson_ProducesNonEmptyJsonString()
     {

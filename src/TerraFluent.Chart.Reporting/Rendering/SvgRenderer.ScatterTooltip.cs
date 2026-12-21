@@ -16,10 +16,10 @@ namespace TerraFluent.Chart.Reporting.Rendering
         {
             bool hasCats = options.XAxis.Categories?.Count > 0;
             double xOff  = hasCats ? step / 2.0 : (series.Data.Count == 1 ? plotWidth / 2.0 : 0);
-            bool yLog = IsLog(series.YAxisIndex == 1 ? options.YAxis2 : options.YAxis);
+            bool yLog = IsLog(AxisOf(options, series));
 
             bool   sAnim = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string sDur  = sAnim ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string sDur  = sAnim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string sEase = sAnim ? SmilEasing(options.Animation.Easing) : string.Empty;
             // Resolved scatter marker border — falls back to the chart background so dots get a
             // "knockout" halo separating them from the series fill on any theme colour.
@@ -71,10 +71,10 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 // Tooltip in overlay layer
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    tooltipLayer.AppendLine($"  <g class=\"data-point\">");
+                    BeginDataPoint(tooltipLayer, options, i, v, series.Name, CategoryLabel(options, i), color, px, py - 14);
                     AppendHoverBandV(tooltipLayer, options, px, step, plotHeight);
                     tooltipLayer.AppendLine($"    <circle cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"8\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, px, py - 14, series.Name, v, svgWidth, svgHeight, options.Tooltip,
+                    AppendTooltip(tooltipLayer, px, py - 14, series.Name, v, svgWidth, svgHeight, options,
                         color, PaddingTop, PaddingTop + plotHeight);
                     tooltipLayer.AppendLine($"  </g>");
                 }
@@ -83,10 +83,60 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
         // ------------------------------------------------------------------ helpers
 
+        /// <summary>
+        /// Opens the hover group of one data point; the caller closes it. The embedded script reads
+        /// clicks, shared and synchronised tooltips, drill-down and screen-reader labels from these
+        /// attributes, so a chart type gets all of them by opening its groups here.
+        /// </summary>
+        /// <param name="layer">The overlay drawn above all series.</param>
+        /// <param name="options">The chart.</param>
+        /// <param name="index">Position of the point in the series' data.</param>
+        /// <param name="value">The value as supplied, not a stack total or a share.</param>
+        /// <param name="seriesName">Name of the series.</param>
+        /// <param name="category">What the point stands for on the category axis.</param>
+        /// <param name="color">Colour of the mark.</param>
+        /// <param name="x">Tooltip anchor.</param>
+        /// <param name="y">Tooltip anchor.</param>
+        /// <param name="valueText">Display text; defaults to the value as the tooltip formats it.</param>
+        /// <param name="extraAttr">Further attributes, already escaped and starting with a space.</param>
+        private static void BeginDataPoint(StringBuilder layer, ChartOptions options, int index, double value,
+            string seriesName, string category, string color, double x, double y,
+            string? valueText = null, string extraAttr = "")
+        {
+            layer.Append("  <g class=\"data-point\"").Append(extraAttr)
+                 .Append(" data-di=\"").Append(index.ToString(CultureInfo.InvariantCulture))
+                 .Append("\" data-raw=\"").Append(value.ToString("R", CultureInfo.InvariantCulture))
+                 .Append("\" data-val=\"").Append(Escape(valueText ?? TooltipValue(value, options)))
+                 .Append("\" data-name=\"").Append(Escape(seriesName))
+                 .Append("\" data-color=\"").Append(Escape(color))
+                 .Append("\" data-ax=\"");
+            AppendF(layer, x).Append("\" data-ay=\"");
+            AppendF(layer, y).Append("\" data-xlabel=\"").Append(Escape(category)).AppendLine("\">");
+        }
+
+        /// <summary>The category of point <paramref name="i"/>, or its index on an axis without categories.</summary>
+        private static string CategoryLabel(ChartOptions options, int i)
+            => options.XAxis.Categories?.Count > i ? options.XAxis.Categories[i] : i.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>A value as tooltips show it: decimals, prefix, suffix and culture applied.</summary>
+        private static string TooltipValue(double value, ChartOptions options)
+        {
+            var t = options.Tooltip;
+            string number = t.ValueDecimals.HasValue
+                ? value.ToString("F" + t.ValueDecimals.Value.ToString(CultureInfo.InvariantCulture),
+                    options.DisplayCulture ?? CultureInfo.InvariantCulture)
+                : FormatTick(value, options.DisplayCulture);
+            return t.ValuePrefix + number + t.ValueSuffix;
+        }
+
+        /// <summary>Both ends of a range as tooltips show them, e.g. <c>10–60</c>.</summary>
+        private static string TooltipRange(double from, double to, ChartOptions options)
+            => TooltipValue(from, options) + "\u2013" + TooltipValue(to, options);
+
         private static void AppendDataPoint(StringBuilder sb, StringBuilder tooltipLayer,
-            SvgMode mode, double cx, double cy,
+            double cx, double cy,
             string color, string seriesName, double value, int svgWidth, int svgHeight,
-            TooltipOptions tooltip,
+            ChartOptions options,
             bool markerEnabled = true, int markerSize = 4,
             string markerBorderColor = ChartColor.White,
             double crosshairTop = -1, double crosshairBottom = -1,
@@ -94,7 +144,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             Enums.MarkerSymbol markerSymbol = Enums.MarkerSymbol.Circle,
             bool suppressVisibleMarker = false, string? rsGroupId = null,
             bool hollowMarker = false,
-            double bandWidth = 0, string? bandFill = null)
+            double bandWidth = 0, string? bandFill = null, double? rawValue = null)
         {
             if (!markerEnabled && !suppressVisibleMarker) return;
             string rHit = (markerSize + 4).ToString(CultureInfo.InvariantCulture);
@@ -108,18 +158,16 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     AppendMarkerShape(sb.Append("  "), markerSymbol, cx, cy, markerSize, Escape(color), Escape(markerBorderColor), 1.5).AppendLine();
             }
             // Tooltip hit-area in overlay layer
-            if (mode != SvgMode.Static)
+            if (options.RenderMode != SvgMode.Static)
             {
-                string rsAttr   = rsGroupId != null ? $" data-rspid=\"{Escape(rsGroupId)}\"" : "";
-                string dataAttrs = dataIndex >= 0
-                    ? $" data-di=\"{dataIndex}\" data-val=\"{Escape(FormatTick(value))}\" data-name=\"{Escape(seriesName)}\" data-color=\"{Escape(color)}\" data-ax=\"{F(cx)}\" data-ay=\"{F(cy - 20)}\" data-xlabel=\"{Escape(xLabel)}\""
-                    : string.Empty;
-                tooltipLayer.AppendLine($"  <g class=\"data-point\"{rsAttr}{dataAttrs}>");
+                string rsAttr = rsGroupId != null ? $" data-rspid=\"{Escape(rsGroupId)}\"" : "";
+                BeginDataPoint(tooltipLayer, options, dataIndex, rawValue ?? value, seriesName, xLabel, color, cx, cy - 20,
+                    TooltipValue(value, options), rsAttr);
                 // Modern hover highlight band — full-height strip behind the hovered point.
                 if (bandFill != null && bandWidth > 0 && crosshairTop >= 0 && crosshairBottom > crosshairTop)
                     tooltipLayer.AppendLine($"    <rect class=\"hover-band\" x=\"{F(cx - bandWidth / 2)}\" y=\"{F(crosshairTop)}\" width=\"{F(bandWidth)}\" height=\"{F(crosshairBottom - crosshairTop)}\" rx=\"6\" fill=\"{bandFill}\"/>");
                 tooltipLayer.AppendLine($"    <circle cx=\"{F(cx)}\" cy=\"{F(cy)}\" r=\"{rHit}\" class=\"hit-area\" stroke=\"none\"/>");
-                AppendTooltip(tooltipLayer, cx, cy - 20, seriesName, value, svgWidth, svgHeight, tooltip,
+                AppendTooltip(tooltipLayer, cx, cy - 20, seriesName, value, svgWidth, svgHeight, options,
                     color, crosshairTop, crosshairBottom);
                 tooltipLayer.AppendLine($"  </g>");
             }
@@ -255,19 +303,14 @@ namespace TerraFluent.Chart.Reporting.Rendering
         }
 
         private static void AppendTooltip(StringBuilder sb, double x, double y, string label, double value,
-            int svgWidth, int svgHeight, TooltipOptions tooltip,
+            int svgWidth, int svgHeight, ChartOptions options,
             string seriesColor = "",
-            double crosshairTop = -1, double crosshairBottom = -1)
+            double crosshairTop = -1, double crosshairBottom = -1, string? valueText = null)
         {
+            var tooltip = options.Tooltip;
             if (!tooltip.Enabled) return;
 
-            // ── Format value (ValueDecimals / ValuePrefix / ValueSuffix) ──────────────────
-            string formattedValue = tooltip.ValueDecimals.HasValue
-                ? value.ToString("F" + tooltip.ValueDecimals.Value.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
-                : FormatTick(value);
-            string fullValue = (tooltip.ValuePrefix ?? string.Empty)
-                             + formattedValue
-                             + (tooltip.ValueSuffix ?? string.Empty);
+            string fullValue = valueText ?? TooltipValue(value, options);
 
             // ── Build display lines ───────────────────────────────────────────────────────
             bool isMultiLine = !string.IsNullOrEmpty(tooltip.HeaderFormat);
@@ -303,10 +346,10 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double boxH = isMultiLine ? 44.0 : 28.0;
 
             // Box width: driven by the longer of header / point line plus bullet indent
-            string longestLine = isMultiLine && headerText.Length > pointText.Length
+            string longestLine = isMultiLine && TextLength(headerText) > TextLength(pointText)
                 ? headerText : pointText;
             double bulletIndent = hasBullet ? BulletSize + BulletGap : 0.0;
-            double boxW = Math.Max(longestLine.Length * 7.2 + bulletIndent + pad * 2, 80.0);
+            double boxW = Math.Max(TextLength(longestLine) * 7.2 + bulletIndent + pad * 2, 80.0);
 
             // ── Position ────────────────────────────────────────────────────────────────
             double boxX = Math.Max(2.0, Math.Min(x - boxW / 2.0, svgWidth - boxW - 2.0));

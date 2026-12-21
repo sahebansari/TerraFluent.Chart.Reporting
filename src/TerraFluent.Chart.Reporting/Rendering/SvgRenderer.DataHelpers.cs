@@ -10,27 +10,53 @@ namespace TerraFluent.Chart.Reporting.Rendering
 {
     public partial class SvgRenderer
     {
-        private static void AppendDataTable(StringBuilder sb, ChartOptions options, int svgWidth,
-            int tableY, int rowCount)
+        /// <summary>Most data rows a table lists; a longer one ends with a line saying what is left out.</summary>
+        private const int MaxDataTableRows = 30;
+
+        /// <summary>Visible series with one plain value per category: the columns of the data table.</summary>
+        private static List<Series> DataTableColumns(ChartOptions options)
+            => options.Series.FindAll(s => s.Visible && s.Data.Count > 0 && (
+                s.Type == ChartType.Line || s.Type == ChartType.Spline || s.Type == ChartType.Area ||
+                s.Type == ChartType.Column || s.Type == ChartType.Bar || s.Type == ChartType.Scatter));
+
+        /// <summary>Rows needed to list every category and every value, before any cut-off.</summary>
+        private static int DataTableRowCount(ChartOptions options)
         {
+            var cols = DataTableColumns(options);
+            if (cols.Count == 0) return 0;
+            int rows = options.XAxis?.Categories?.Count ?? 0;
+            foreach (var s in cols) rows = Math.Max(rows, s.Data.Count);
+            return rows;
+        }
+
+        /// <summary>Pixel height of the data table for <paramref name="totalRows"/> rows; 0 when it is empty.</summary>
+        private static int DataTableHeight(ChartOptions options, int totalRows)
+        {
+            if (totalRows == 0) return 0;
+            int lines = 1 + Math.Min(totalRows, MaxDataTableRows) + (totalRows > MaxDataTableRows ? 1 : 0);
+            return lines * options.DataTable.RowHeight + 16; // 16 = padding
+        }
+
+        /// <summary>
+        /// A table cell in full: the series' data-label format when it has one, otherwise the plain
+        /// number. Nothing is abbreviated or rounded beyond what a <c>{value:fmt}</c> asks for.
+        /// </summary>
+        private static string FormatTableValue(double v, string? format, CultureInfo? culture)
+            // 15 significant digits is every digit a double holds reliably, so 0.1 + 0.2 reads "0.3".
+            => ApplyValueTemplate(string.IsNullOrEmpty(format) ? "{value}" : format!, v, culture,
+                (n, ci) => n.ToString("G15", ci));
+
+        private static void AppendDataTable(StringBuilder sb, ChartOptions options, int svgWidth,
+            int tableY, int totalRows)
+        {
+            int rowCount = Math.Min(totalRows, MaxDataTableRows);
             var dt      = options.DataTable;
             int rh      = dt.RowHeight;
             int fs      = dt.FontSize;
             string tc   = Escape(options.Theme.TextColor);
             string bg   = Escape(options.ResolvedBackgroundColor);
 
-            // Visible numeric series only (skip special types that have no simple Data list)
-            var numericTypes = new System.Collections.Generic.HashSet<ChartType>
-            {
-                ChartType.Line, ChartType.Spline, ChartType.Column, ChartType.Bar,
-                ChartType.Area, ChartType.Scatter
-            };
-            var cols = new System.Collections.Generic.List<Series>();
-            foreach (var s in options.Series)
-                if (s.Visible && numericTypes.Contains(s.Type) && s.Data.Count > 0) cols.Add(s);
-
-            if (cols.Count == 0) return;
-
+            var cols = DataTableColumns(options);
             var cats = options.XAxis?.Categories;
             int nCols = cols.Count;
             // Category label column + one value column per series
@@ -72,7 +98,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 {
                     double cx = hx + c * valColW + valColW / 2.0;
                     string val = (row < cols[c].Data.Count && cols[c].Data[row].HasValue)
-                        ? F(cols[c].Data[row]!.Value)
+                        ? Escape(FormatTableValue(cols[c].Data[row]!.Value, cols[c].DataLabel.FormatString, options.DisplayCulture))
                         : "\u2014"; // em-dash for null
                     string color = string.IsNullOrEmpty(cols[c].Color)
                         ? tc
@@ -80,6 +106,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     sb.AppendLine($"  <text x=\"{F(cx)}\" y=\"{ry + rh - 5}\" text-anchor=\"middle\" font-size=\"{fs}\" fill=\"{color}\">{val}</text>");
                 }
             }
+
+            if (totalRows > rowCount)
+                sb.AppendLine($"  <text x=\"{F(svgWidth / 2.0)}\" y=\"{tableY + (rowCount + 2) * rh - 5}\" text-anchor=\"middle\" font-size=\"{fs}\" font-style=\"italic\" fill=\"{tc}\">Showing {rowCount} of {totalRows} rows</text>");
         }
 
         // ------------------------------------------------------------------ ARIA helpers
@@ -124,7 +153,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     if (v.HasValue) { if (v.Value < vMin) vMin = v.Value; if (v.Value > vMax) vMax = v.Value; }
             }
             if (vMin != double.MaxValue)
-                sb.Append("Values range from ").Append(FormatTick(vMin)).Append(" to ").Append(FormatTick(vMax)).Append(".");
+                sb.Append("Values range from ").Append(FormatTick(vMin, options.DisplayCulture))
+                  .Append(" to ").Append(FormatTick(vMax, options.DisplayCulture)).Append(".");
 
             string result = sb.ToString().Trim().TrimEnd('-').Trim();
             return result.Length > 0 ? result : "Chart";
@@ -148,17 +178,41 @@ namespace TerraFluent.Chart.Reporting.Rendering
             return (name.Length > 0 ? name : "chart") + ".svg";
         }
 
+        /// <summary>
+        /// Every value-axis position the series' marks reach. All range computations go through this,
+        /// so a data shape added here is covered by the linear and the logarithmic range alike.
+        /// </summary>
+        private static IEnumerable<double> AxisValues(Series s)
+        {
+            if (s.Type == ChartType.Waterfall)
+            {
+                // Waterfall bars sit on the running total, which the raw steps never show.
+                double total = 0, top = 0;
+                bool[] totals = WaterfallTotalFlags(s);
+                for (int i = 0; i < s.Data.Count; i++)
+                {
+                    if (!s.Data[i].HasValue) continue;
+                    if (!totals[i]) total += s.Data[i]!.Value;
+                    top = Math.Max(top, total);
+                    yield return total;
+                }
+                yield return top * 1.1;   // headroom above the tallest bar
+                yield break;
+            }
+
+            foreach (var v in s.Data) if (v.HasValue) yield return v.Value;
+            foreach (var bp in s.BubbleData) yield return bp.Y;
+            foreach (var rp in s.RangeData) if (IsDrawable(rp)) { yield return rp.Low; yield return rp.High; }
+            foreach (var box in s.BoxPlotData) if (IsDrawable(box)) { yield return box.Low; yield return box.High; }
+            foreach (var o in s.OhlcData) if (IsDrawable(o)) { yield return o.Low; yield return o.High; }
+        }
+
         private static double ComputeYMin(List<Series> seriesList)
         {
             double min = double.MaxValue;
             foreach (var s in seriesList)
-            {
-                foreach (var v in s.Data) if (v.HasValue && v.Value < min) min = v.Value;
-                foreach (var bp in s.BubbleData) if (bp.Y < min) min = bp.Y;
-                foreach (var rp in s.RangeData) { if (rp.Low < min) min = rp.Low; if (rp.High < min) min = rp.High; }
-                foreach (var box in s.BoxPlotData) if (box.Low < min) min = box.Low;
-                foreach (var o in s.OhlcData) if (o.Low < min) min = o.Low;
-            }
+                foreach (double v in AxisValues(s))
+                    if (v < min) min = v;
             return min == double.MaxValue ? 0 : Math.Min(min, 0);
         }
 
@@ -166,13 +220,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
         {
             double max = double.MinValue;
             foreach (var s in seriesList)
-            {
-                foreach (var v in s.Data) if (v.HasValue && v.Value > max) max = v.Value;
-                foreach (var bp in s.BubbleData) if (bp.Y > max) max = bp.Y;
-                foreach (var rp in s.RangeData) { if (rp.Low > max) max = rp.Low; if (rp.High > max) max = rp.High; }
-                foreach (var box in s.BoxPlotData) if (box.High > max) max = box.High;
-                foreach (var o in s.OhlcData) if (o.High > max) max = o.High;
-            }
+                foreach (double v in AxisValues(s))
+                    if (v > max) max = v;
             return max == double.MinValue ? 1 : Math.Max(max, 0);
         }
 
@@ -209,16 +258,54 @@ namespace TerraFluent.Chart.Reporting.Rendering
         {
             double min = double.MaxValue;
             foreach (var s in seriesList)
-            {
-                foreach (var v in s.Data) if (v.HasValue && v.Value > 0 && v.Value < min) min = v.Value;
-                foreach (var bp in s.BubbleData) if (bp.Y > 0 && bp.Y < min) min = bp.Y;
-                foreach (var rp in s.RangeData)
-                {
-                    if (rp.Low  > 0 && rp.Low  < min) min = rp.Low;
-                    if (rp.High > 0 && rp.High < min) min = rp.High;
-                }
-            }
+                foreach (double v in AxisValues(s))
+                    if (v > 0 && v < min) min = v;
             return min == double.MaxValue ? 1 : min;
+        }
+
+        /// <summary>1 when the series is plotted against the secondary Y axis, otherwise 0.</summary>
+        private static int AxisIndexOf(ChartOptions options, Series series)
+            => options.YAxis2 != null && series.YAxisIndex == 1 ? 1 : 0;
+
+        /// <summary>The value axis the series is plotted against.</summary>
+        private static Axis AxisOf(ChartOptions options, Series series)
+            => AxisIndexOf(options, series) == 1 ? options.YAxis2! : options.YAxis;
+
+        /// <summary>
+        /// Raw (ascending) value range of the primary (<paramref name="axisIndex"/> 0) or secondary (1)
+        /// Y axis. Every consumer — the axis ticks, the series renderers, plot bands/lines, annotations
+        /// — must use this so they share one scale. Only visible series on that axis count and, when
+        /// stacking is on, the range spans the stacked totals instead of the individual values.
+        /// </summary>
+        private static (double Min, double Max) ResolveAxisBounds(ChartOptions options, int axisIndex = 0)
+        {
+            var axis = axisIndex == 1 ? options.YAxis2! : options.YAxis;
+            var list = options.Series.FindAll(s => s.Visible && AxisIndexOf(options, s) == axisIndex);
+            return ResolveYBounds(axis, list, options.Stacking);
+        }
+
+        /// <summary>
+        /// The range of <see cref="ResolveAxisBounds"/> in drawing direction: Start is the value at the
+        /// bottom of the plot (left for horizontal bars) and End the value at the opposite edge, so the
+        /// two are swapped for an inverted axis. Pass the pair straight to <see cref="Frac"/>.
+        /// </summary>
+        private static (double Start, double End) ResolveAxisScale(ChartOptions options, int axisIndex = 0)
+        {
+            var (min, max) = ResolveAxisBounds(options, axisIndex);
+            bool inverted  = (axisIndex == 1 ? options.YAxis2! : options.YAxis).Inverted;
+            return inverted ? (max, min) : (min, max);
+        }
+
+        /// <summary>
+        /// Position (0..1) of the line single columns and bars grow from: zero when it is on the scale.
+        /// Otherwise they rest on the edge the axis starts at, so on a ranking axis (inverted, 1 to 5)
+        /// rank 1 is the tallest column; an all-negative scale hangs them from its highest value.
+        /// </summary>
+        private static double BaselineFrac(double start, double end, bool log)
+        {
+            double lo = Math.Min(start, end), hi = Math.Max(start, end);
+            if (log || lo > 0) return 0;
+            return Frac(Math.Min(hi, 0.0), start, end, false);
         }
 
         /// <summary>
@@ -226,50 +313,27 @@ namespace TerraFluent.Chart.Reporting.Rendering
         /// <see cref="Axis.Min"/>/<see cref="Axis.Max"/> and applying decade snapping and a
         /// positive floor for logarithmic axes.
         /// </summary>
-        /// <summary>Series plotted against the primary Y axis (all series when there is no YAxis2).</summary>
-        private static List<Series> PrimaryAxisSeries(ChartOptions options)
-            => options.YAxis2 != null
-                ? options.Series.FindAll(s => s.Visible && s.YAxisIndex == 0)
-                : options.Series;
-
-        /// <summary>
-        /// Raw (ascending) value range of the primary Y axis. Every consumer — the axis ticks, the
-        /// series renderers, plot bands/lines, annotations — must use this so they share one scale.
-        /// It excludes secondary-axis series and, when stacking is on, spans the stacked totals of
-        /// Column/Area series (0–100 for percent stacking) instead of the individual values.
-        /// </summary>
-        private static (double Min, double Max) ResolvePrimaryYBounds(ChartOptions options)
+        private static (double Min, double Max) ResolveYBounds(Axis axis, List<Series> seriesList,
+            Stacking stacking = Stacking.None)
         {
-            var list = PrimaryAxisSeries(options);
-            if (options.Stacking == Stacking.None || IsLog(options.YAxis))
-                return ResolveYBounds(options.YAxis, list);
-
-            bool hasStackedCol  = list.Exists(s => s.Visible && s.Type == ChartType.Column);
-            bool hasStackedArea = list.Exists(s => s.Visible && s.Type == ChartType.Area);
-            if (!hasStackedCol && !hasStackedArea)
-                return ResolveYBounds(options.YAxis, list);
-
-            if (options.Stacking == Stacking.Percent)
-                return (options.YAxis.Min ?? 0, options.YAxis.Max ?? 100);
-
-            var (min, max) = ResolveYBounds(options.YAxis, list);
-            if (!options.YAxis.Max.HasValue)
+            var (stackMin, stackMax) = (0.0, 0.0);
+            if (stacking != Stacking.None && seriesList.Exists(IsStackable))
             {
-                if (hasStackedCol)  max = Math.Max(max, ComputeStackedYMax(list));
-                if (hasStackedArea) max = Math.Max(max, ComputeStackedAreaYMax(list));
+                (stackMin, stackMax) = StackExtent(seriesList);
+                if (stacking == Stacking.Percent)
+                {
+                    // Shares of the total: 0–100, extended to −100 only when there are negative shares.
+                    bool negative = stackMin < 0, positive = stackMax > 0 || !negative;
+                    double pLo = axis.Min ?? (IsLog(axis) ? 1 : negative ? -100 : 0);
+                    double pHi = axis.Max ?? (positive ? 100 : 0);
+                    return pHi > pLo ? (pLo, pHi) : (pLo, pLo + 1);
+                }
             }
-            if (!options.YAxis.Min.HasValue && hasStackedArea)
-                min = Math.Min(min, ComputeStackedAreaYMin(list));
-            if (Math.Abs(max - min) < double.Epsilon) max = min + 1;
-            return (min, max);
-        }
 
-        private static (double Min, double Max) ResolveYBounds(Axis axis, List<Series> seriesList)
-        {
             if (IsLog(axis))
             {
                 double lo = axis.Min ?? ComputeYMinPositive(seriesList);
-                double hi = axis.Max ?? ComputeYMax(seriesList);
+                double hi = axis.Max ?? Math.Max(ComputeYMax(seriesList), stackMax);
                 if (lo <= 0) lo = LogFloor;
                 if (hi <= 0) hi = lo * 10;
                 // Snap auto bounds outward to whole decades so ticks land on 1/10/100.
@@ -279,10 +343,63 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 return (lo, hi);
             }
 
-            double min = axis.Min ?? ComputeYMin(seriesList);
-            double max = axis.Max ?? ComputeYMax(seriesList);
+            double min = axis.Min ?? Math.Min(ComputeYMin(seriesList), stackMin);
+            double max = axis.Max ?? Math.Max(ComputeYMax(seriesList), stackMax);
             if (Math.Abs(max - min) < double.Epsilon) max = min + 1;
             return (min, max);
+        }
+
+        /// <summary>
+        /// Range of a numeric X axis (one without category labels), shared by the axis ticks, bubbles,
+        /// plot bands/lines and annotations. Explicit <see cref="Axis.Min"/>/<see cref="Axis.Max"/> win;
+        /// otherwise it covers the X values of every visible bubble series, or the point indices when
+        /// the series are placed by index.
+        /// </summary>
+        private static (double Min, double Max) ResolveNumericXBounds(ChartOptions options)
+        {
+            var axis = options.XAxis;
+            double min, max;
+            double dataMin = double.MaxValue, dataMax = double.MinValue;
+            foreach (var s in options.Series)
+                if (s.Visible && s.Type == ChartType.Bubble)
+                    foreach (var p in s.BubbleData)
+                    {
+                        if (p.X < dataMin) dataMin = p.X;
+                        if (p.X > dataMax) dataMax = p.X;
+                    }
+
+            if (dataMin <= dataMax)
+            {
+                int cats = axis.Categories?.Count ?? 0;
+                if (cats > 0 && !axis.Min.HasValue && !axis.Max.HasValue && dataMin >= 0 && dataMax <= cats - 1)
+                    return (-0.5, cats - 0.5);   // X values are category indices: centre on the labels
+
+                // Round outward to whole steps so the ticks reach both ends of the axis.
+                double step = axis.TickInterval > 0 ? axis.TickInterval!.Value : NiceStep((dataMax - dataMin) / 5);
+                if (dataMin == dataMax) { dataMin -= step; dataMax += step; }
+                min = axis.Min ?? Math.Floor(dataMin / step) * step;
+                max = axis.Max ?? Math.Ceiling(dataMax / step) * step;
+            }
+            else
+            {
+                // Lines and areas put the first and last point on the plot edges; columns and other
+                // slot-based types centre each point in its slot.
+                int points = 0;
+                bool edgeToEdge = true;
+                foreach (var s in options.Series)
+                {
+                    if (!s.Visible) continue;
+                    if (points == 0)
+                        edgeToEdge = s.Type == ChartType.Line || s.Type == ChartType.Spline || s.Type == ChartType.Area
+                                  || s.Type == ChartType.Scatter || s.Type == ChartType.AreaRange;
+                    points = Math.Max(points, Math.Max(s.Data.Count, Math.Max(s.RangeData.Count,
+                             Math.Max(s.BoxPlotData.Count, s.OhlcData.Count))));
+                }
+                double lead = edgeToEdge && points > 1 ? 0 : 0.5;
+                min = axis.Min ?? -lead;
+                max = axis.Max ?? min + Math.Max(points - 1, 0) + 2 * lead;
+            }
+            return max - min > double.Epsilon ? (min, max) : (min, min + 1);
         }
 
         /// <summary>
@@ -316,13 +433,34 @@ namespace TerraFluent.Chart.Reporting.Rendering
             return ticks;
         }
 
-        /// <summary>Enumerates linear tick values from <paramref name="first"/> up to <paramref name="max"/> in <paramref name="step"/> increments.</summary>
-        private static List<double> EnumerateLinearTicks(double first, double max, double step)
+        // Upper limit on linear ticks. Far more than can be read, but it keeps an interval that is
+        // tiny compared with the range from producing millions of labels.
+        private const int MaxLinearTicks = 1000;
+
+        /// <summary>Tick values for a value axis: log decades, or multiples of the tick interval.</summary>
+        private static List<double> AxisTicks(Axis axis, double min, double max)
+            => IsLog(axis) ? GenerateLogTicks(min, max) : LinearTicks(min, max, axis.TickInterval);
+
+        /// <summary>
+        /// Multiples of <paramref name="interval"/> covering <paramref name="min"/>..<paramref name="max"/>.
+        /// A readable step is chosen when no interval is given, or when the requested one would exceed
+        /// <see cref="MaxLinearTicks"/>. Ticks are computed by index, so the loop always ends — also
+        /// when the step is too small to change the value at double precision.
+        /// </summary>
+        private static List<double> LinearTicks(double min, double max, double? interval)
         {
+            double step = interval > 0 ? interval!.Value : NiceStep((max - min) / 5);
+            if (!((max - min) / step <= MaxLinearTicks)) step = NiceStep((max - min) / 5);
+
+            double first = Math.Floor(min / step) * step;
             var ticks = new List<double>();
-            if (step <= 0) { ticks.Add(first); return ticks; }
-            for (double tick = first; tick <= max + step * 0.5; tick += step)
-                ticks.Add(tick);
+            for (int i = 0; i <= MaxLinearTicks + 1; i++)
+            {
+                double tick = first + i * step;
+                if (!(tick <= max + step * 0.5)) break;
+                if (Math.Abs(tick) < step * 1e-6) tick = 0;   // −0.6 + 3 × 0.2 is not exactly zero
+                if (ticks.Count == 0 || tick > ticks[ticks.Count - 1]) ticks.Add(tick);
+            }
             return ticks;
         }
 
@@ -345,6 +483,20 @@ namespace TerraFluent.Chart.Reporting.Rendering
             return v.ToString("0.##", ci);
         }
 
+        /// <summary>
+        /// Like <see cref="FormatTick"/> but without rounding the value away. An axis label states the
+        /// exact value its tick is drawn at, so 1050 is "1.05k" and never the same text as 1100.
+        /// </summary>
+        private static string FormatExactTick(double v, System.Globalization.CultureInfo? culture)
+        {
+            var ci = culture ?? CultureInfo.InvariantCulture;
+            double abs = Math.Abs(v);
+            if (abs >= 1_000_000) return (v / 1_000_000).ToString("0.######", ci) + "M";
+            if (abs >= 1_000)     return (v / 1_000).ToString("0.######", ci) + "k";
+            if (abs > 0 && abs < 0.0001) return v.ToString("0.###E+0", ci);
+            return v.ToString("0.######", ci);
+        }
+
         // Matches "{value}" or "{value:<format>}" tokens inside a label template.
         private static readonly System.Text.RegularExpressions.Regex ValueTokenRegex =
             new System.Text.RegularExpressions.Regex(
@@ -358,7 +510,12 @@ namespace TerraFluent.Chart.Reporting.Rendering
         /// (e.g. <c>N0</c>, <c>F2</c>, <c>C</c>, <c>0.00</c>) using
         /// <see cref="CultureInfo.InvariantCulture"/>, producing an exact, non-abbreviated number.
         /// </summary>
-        private static string ApplyValueTemplate(string template, double v, System.Globalization.CultureInfo? culture = null)
+        /// <param name="template">The label template.</param>
+        /// <param name="v">The value to insert.</param>
+        /// <param name="culture">Culture for the number; null means invariant.</param>
+        /// <param name="bare">How to write a bare <c>{value}</c>.</param>
+        private static string ApplyValueTemplate(string template, double v, System.Globalization.CultureInfo? culture,
+            Func<double, System.Globalization.CultureInfo?, string> bare)
         {
             var ci = culture ?? CultureInfo.InvariantCulture;
             return ValueTokenRegex.Replace(template, m =>
@@ -369,14 +526,19 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     try { return v.ToString(fmt, ci); }
                     catch (FormatException) { return v.ToString(ci); }
                 }
-                return FormatTick(v, culture);
+                return bare(v, culture);
             });
         }
 
+        /// <summary>Tick label template of a value axis; percent stacking defaults to a "%" suffix.</summary>
+        private static string? ValueTickFormat(ChartOptions options, Axis axis)
+            => axis.LabelFormat
+               ?? (options.Stacking == Stacking.Percent && ReferenceEquals(axis, options.YAxis) ? "{value}%" : null);
+
         private static string FormatAxisTick(double v, string? labelFormat, System.Globalization.CultureInfo? culture = null)
         {
-            if (string.IsNullOrEmpty(labelFormat)) return FormatTick(v, culture);
-            return ApplyValueTemplate(labelFormat!, v, culture);
+            if (string.IsNullOrEmpty(labelFormat)) return FormatExactTick(v, culture);
+            return ApplyValueTemplate(labelFormat!, v, culture, FormatExactTick);
         }
 
         /// <summary>
@@ -522,16 +684,16 @@ namespace TerraFluent.Chart.Reporting.Rendering
         }
 
         /// <summary>
-        /// True when no later visible series of the same stacked <paramref name="type"/> adds a segment
-        /// in the same direction at <paramref name="index"/> — i.e. this segment is the stack's outer end.
+        /// True when no later series of the same stack adds a segment in the same direction at
+        /// <paramref name="index"/> — i.e. this segment is the stack's outer end.
         /// </summary>
-        private static bool IsOuterStackSegment(ChartOptions options, Series series, ChartType type,
+        private static bool IsOuterStackSegment(ChartOptions options, Series series,
             int index, bool positive)
         {
             bool after = false;
             foreach (var s in options.Series)
             {
-                if (s.Type != type || !s.Visible) continue;
+                if (!InSameStack(options, s, series)) continue;
                 if (s == series) { after = true; continue; }
                 if (!after || index >= s.Data.Count || !s.Data[index].HasValue) continue;
                 double v = s.Data[index]!.Value;
@@ -622,7 +784,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     double dx = Math.Cos(rad), dy = Math.Sin(rad);
                     double x1 = 0.5 - dx / 2.0, y1 = 0.5 - dy / 2.0;
                     double x2 = 0.5 + dx / 2.0, y2 = 0.5 + dy / 2.0;
-                    sb.AppendLine($"    <linearGradient id=\"{Escape(id)}\" x1=\"{F(x1)}\" y1=\"{F(y1)}\" x2=\"{F(x2)}\" y2=\"{F(y2)}\">");
+                    sb.AppendLine($"    <linearGradient id=\"{Escape(id)}\" x1=\"{Ratio(x1)}\" y1=\"{Ratio(y1)}\" x2=\"{Ratio(x2)}\" y2=\"{Ratio(y2)}\">");
                     AppendGradientStops(sb, fill);
                     sb.AppendLine("    </linearGradient>");
                     break;
@@ -683,49 +845,21 @@ namespace TerraFluent.Chart.Reporting.Rendering
             foreach (var stop in fill.Stops)
             {
                 string op = stop.Opacity < 1.0
-                    ? $" stop-opacity=\"{F(stop.Opacity)}\""
+                    ? $" stop-opacity=\"{Ratio(stop.Opacity)}\""
                     : string.Empty;
-                sb.AppendLine($"      <stop offset=\"{F(stop.Offset)}\" stop-color=\"{Escape(stop.Color)}\"{op}/>");
+                sb.AppendLine($"      <stop offset=\"{Ratio(stop.Offset)}\" stop-color=\"{Escape(stop.Color)}\"{op}/>");
             }
         }
 
         private static void AppendStackedBarSeries(StringBuilder sb, Series series, int si,
             string color, ChartOptions options, int svgWidth, int svgHeight,
-            int plotWidth, int plotHeight, string clipId, StringBuilder tooltipLayer)
+            int plotWidth, int plotHeight, double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             int n = series.Data.Count;
             if (n == 0) return;
 
-            bool isPercent = options.Stacking == Stacking.Percent;
-
-            // Per-category bar totals (for Percent mode — sum of all Bar series at each row)
-            var totals = new double[n];
-            if (isPercent)
-                foreach (var s in options.Series)
-                    if (s.Type == ChartType.Bar && s.Visible)
-                        for (int i = 0; i < Math.Min(n, s.Data.Count); i++)
-                            if (s.Data[i].HasValue) totals[i] += Math.Abs(s.Data[i]!.Value);
-
-            // Cumulative base for each category row (positive and negative stacks)
-            var posBase = new double[n];
-            var negBase = new double[n];
-            foreach (var s in options.Series)
-            {
-                if (s.Type != ChartType.Bar || !s.Visible) continue;
-                if (s == series) break;
-                for (int i = 0; i < Math.Min(n, s.Data.Count); i++)
-                {
-                    if (!s.Data[i].HasValue) continue;
-                    double effective = s.Data[i]!.Value;
-                    if (isPercent && totals[i] > 0) effective = effective / totals[i] * 100;
-                    if (effective >= 0) posBase[i] += effective;
-                    else negBase[i] += effective;
-                }
-            }
-
-            double xMin = isPercent ? 0 : 0;
-            double xMax = isPercent ? 100 : ComputeStackedBarXMax(options.Series);
-            if (Math.Abs(xMax - xMin) < double.Epsilon) xMax = xMin + 1;
+            bool log = IsLog(AxisOf(options, series));
+            var segments = StackSegments(options, series);
 
             bool hasCats = options.XAxis.Categories?.Count > 0;
             int catCount = hasCats ? options.XAxis.Categories!.Count : n;
@@ -734,176 +868,105 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double barPad = (groupH - barH) / 2.0;
 
             bool   animated = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string dur      = animated ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string dur      = animated ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string easing   = animated ? SmilEasing(options.Animation.Easing) : string.Empty;
 
-            // Draw axes on the first Bar series only (same as AppendBarSeries)
-            bool isFirst = true;
-            foreach (var s in options.Series)
-            {
-                if (s.Type == ChartType.Bar && s.Visible) { isFirst = (s == series); break; }
-            }
-            if (isFirst)
-            {
-                string barGc = options.YAxis.GridLineColor ?? options.Theme.GridLineColor;
-                double range = xMax - xMin;
-                double barTickStep = NiceStep(range / 5);
-                for (double tick = Math.Floor(xMin / barTickStep) * barTickStep;
-                     tick <= xMax + barTickStep * 0.5; tick += barTickStep)
-                {
-                    double xTick = PaddingLeft + (tick - xMin) / range * plotWidth;
-                    if (xTick < PaddingLeft - 1 || xTick > PaddingLeft + plotWidth + 1) continue;
-                    if (options.YAxis.GridLineVisible)
-                        sb.AppendLine($"  <line class=\"grid-line\" stroke=\"{Escape(barGc)}\" x1=\"{F(xTick)}\" y1=\"{PaddingTop}\" x2=\"{F(xTick)}\" y2=\"{PaddingTop + plotHeight}\"/>");
-                    sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(xTick)}\" y=\"{PaddingTop + plotHeight + 16}\" text-anchor=\"middle\" fill=\"{Escape(options.Theme.TextColor)}\">{FormatAxisTick(tick, options.YAxis.LabelFormat)}</text>");
-                }
-                sb.AppendLine($"  <line class=\"axis-line\" x1=\"{PaddingLeft}\" y1=\"{PaddingTop}\" x2=\"{PaddingLeft}\" y2=\"{PaddingTop + plotHeight}\"/>");
-                sb.AppendLine($"  <line class=\"axis-line\" x1=\"{PaddingLeft}\" y1=\"{PaddingTop + plotHeight}\" x2=\"{PaddingLeft + plotWidth}\" y2=\"{PaddingTop + plotHeight}\"/>");
-                if (hasCats)
-                    for (int i = 0; i < catCount && i < options.XAxis.Categories!.Count; i++)
-                    {
-                        double ly = PaddingTop + groupH * i + groupH / 2.0 + 4;
-                        sb.AppendLine($"  <text class=\"axis-label\" x=\"{PaddingLeft - 8}\" y=\"{F(ly)}\" text-anchor=\"end\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(options.XAxis.Categories[i])}</text>");
-                    }
-            }
-
-            double range2 = xMax - xMin;
             for (int i = 0; i < n; i++)
             {
-                if (series.Data[i] is null) continue;
-                double v = series.Data[i]!.Value;
-                if (isPercent && totals[i] > 0) v = v / totals[i] * 100;
+                if (segments[i] is null) continue;
+                var (baseV, v) = segments[i]!.Value;
 
-                double baseV  = v >= 0 ? posBase[i] : negBase[i];
-                double barW   = Math.Abs(v / range2 * plotWidth);
-                double barY   = PaddingTop + groupH * i + barPad;
-                double baseXPx = PaddingLeft + (baseV - xMin) / range2 * plotWidth;
-                double barX   = v >= 0 ? baseXPx : baseXPx - barW;
+                double fromX = PaddingLeft + BarFrac(baseV,     yMin, yMax, log) * plotWidth;
+                double toX   = PaddingLeft + BarFrac(baseV + v, yMin, yMax, log) * plotWidth;
+                double barX  = Math.Min(fromX, toX);
+                double barW  = Math.Abs(toX - fromX);
+                double barY  = PaddingTop + groupH * i + barPad;
 
                 // Round only the outermost segment of the stack, and only at its free end.
-                BarEnd barEnd = IsOuterStackSegment(options, series, ChartType.Bar, i, v >= 0)
-                    ? (v >= 0 ? BarEnd.Right : BarEnd.Left)
+                BarEnd barEnd = IsOuterStackSegment(options, series, i, v >= 0)
+                    ? (toX >= fromX ? BarEnd.Right : BarEnd.Left)
                     : BarEnd.None;
                 AppendBarShape(sb, "  ", clipId, barX, barY, barW, barH, barEnd,
                     Escape(color), "0.85", string.Empty, series, options,
-                    animated, baseXPx, barY, 0, barH, dur, easing);
+                    animated, fromX, barY, 0, barH, dur, easing);
 
                 if (series.DataLabel.Enabled && barW > 18)
                     AppendSegmentDataLabel(sb, barX + barW / 2, barY + barH / 2 + 4 + series.DataLabel.VerticalOffset.GetValueOrDefault(),
-                        vertical: false, barX, barX + barW, FormatDataLabel(v, series.DataLabel.FormatString),
+                        vertical: false, barX, barX + barW, FormatDataLabel(v, series.DataLabel.FormatString, options.DisplayCulture),
                         series.DataLabel.TextColor ?? options.Theme.TextColor, series.DataLabel.BackgroundColor, series.DataLabel.TextFontSize);
 
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    tooltipLayer.AppendLine($"  <g class=\"data-point\">");
+                    BeginDataPoint(tooltipLayer, options, i, series.Data[i]!.Value, series.Name, CategoryLabel(options, i), color,
+                        barX + barW / 2, barY + barH / 2, TooltipValue(v, options));
                     AppendHoverBandH(tooltipLayer, options, PaddingTop + groupH * i + groupH / 2.0, groupH, plotWidth);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(barX)}\" y=\"{F(barY)}\" width=\"{F(barW)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, barX + barW / 2, barY + barH / 2, series.Name, v, svgWidth, svgHeight, options.Tooltip, color);
+                    AppendTooltip(tooltipLayer, barX + barW / 2, barY + barH / 2, series.Name, v, svgWidth, svgHeight, options, color);
                     tooltipLayer.AppendLine($"  </g>");
                 }
             }
         }
 
-        /// <summary>Returns the maximum stacked sum across all Bar series at any single category.</summary>
-        private static double ComputeStackedBarXMax(List<Series> seriesList)
-        {
-            int maxPoints = 0;
-            foreach (var s in seriesList)
-                if (s.Type == ChartType.Bar && s.Visible && s.Data.Count > maxPoints)
-                    maxPoints = s.Data.Count;
-
-            double max = 0;
-            for (int i = 0; i < maxPoints; i++)
-            {
-                double sum = 0;
-                foreach (var s in seriesList)
-                    if (s.Type == ChartType.Bar && s.Visible && i < s.Data.Count && s.Data[i].HasValue && s.Data[i]!.Value > 0)
-                        sum += s.Data[i]!.Value;
-                if (sum > max) max = sum;
-            }
-            return max > 0 ? max : 1;
-        }
-
         private static void AppendStackedColumnSeries(StringBuilder sb, Series series, int si,
             string color, ChartOptions options, int svgWidth, int svgHeight,
-            int plotWidth, int plotHeight, string clipId, StringBuilder tooltipLayer)
+            int plotWidth, int plotHeight, double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             int n = series.Data.Count;
             if (n == 0) return;
 
-            bool isPercent = options.Stacking == Stacking.Percent;
+            bool log = IsLog(AxisOf(options, series));
+            var segments = StackSegments(options, series);
 
-            // Per-point column totals (for Percent mode)
-            var totals = new double[n];
-            if (isPercent)
-                foreach (var s in options.Series)
-                    if (s.Type == ChartType.Column && s.Visible)
-                        for (int i = 0; i < Math.Min(n, s.Data.Count); i++)
-                            if (s.Data[i].HasValue) totals[i] += Math.Abs(s.Data[i]!.Value);
-
-            // Cumulative base (sum of all preceding Column series at each point)
-            var posBase = new double[n];
-            var negBase = new double[n];
-            foreach (var s in options.Series)
-            {
-                if (s.Type != ChartType.Column || !s.Visible) continue;
-                if (s == series) break;
-                for (int i = 0; i < Math.Min(n, s.Data.Count); i++)
-                {
-                    if (!s.Data[i].HasValue) continue;
-                    double effective = s.Data[i]!.Value;
-                    if (isPercent && totals[i] > 0) effective = effective / totals[i] * 100;
-                    if (effective >= 0) posBase[i] += effective;
-                    else negBase[i] += effective;
-                }
-            }
-
-            // Same range the axis ticks use (stack totals, primary-axis series only).
-            var (yMin, yMax) = ResolvePrimaryYBounds(options);
+            // Columns on the primary and the secondary axis are different scales, so they form two
+            // stacks side by side.
+            int axisIndex = AxisIndexOf(options, series);
+            bool twoStacks = options.Series.Exists(s =>
+                s.Visible && s.Type == ChartType.Column && AxisIndexOf(options, s) != axisIndex);
+            int stacks = twoStacks ? 2 : 1;
 
             bool hasCats = options.XAxis.Categories?.Count > 0;
             int catCount = hasCats ? options.XAxis.Categories!.Count : n;
             double groupWidth = (double)plotWidth / catCount;
-            double barWidth   = Math.Min(groupWidth * 0.8, MaxBarThickness);
-            double barPadding = (groupWidth - barWidth) / 2.0;
+            double barWidth   = Math.Min(groupWidth * 0.8 / stacks, MaxBarThickness);
+            double barPadding = (groupWidth - barWidth * stacks) / 2.0 + (twoStacks ? barWidth * axisIndex : 0);
 
             bool   animated = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string dur      = animated ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string dur      = animated ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string easing   = animated ? SmilEasing(options.Animation.Easing) : string.Empty;
 
             for (int i = 0; i < n; i++)
             {
-                if (series.Data[i] is null) continue;
-                double v = series.Data[i]!.Value;
-                if (isPercent && totals[i] > 0) v = v / totals[i] * 100;
+                if (segments[i] is null) continue;
+                var (baseV, v) = segments[i]!.Value;
 
-                double baseV   = v >= 0 ? posBase[i] : negBase[i];
-                double barH    = Math.Abs(v / (yMax - yMin) * plotHeight);
-                double x       = PaddingLeft + groupWidth * i + barPadding;
-                double baseYPx = PaddingTop + plotHeight - (baseV - yMin) / (yMax - yMin) * plotHeight;
-                double y       = baseYPx - (v >= 0 ? barH : 0);
+                double x     = PaddingLeft + groupWidth * i + barPadding;
+                double fromY = PaddingTop + plotHeight - BarFrac(baseV,     yMin, yMax, log) * plotHeight;
+                double toY   = PaddingTop + plotHeight - BarFrac(baseV + v, yMin, yMax, log) * plotHeight;
+                double y     = Math.Min(fromY, toY);
+                double barH  = Math.Abs(toY - fromY);
 
                 // Shape in sb (no data-point wrapper)
                 // Round only the outermost segment of the stack, and only at its free end.
-                BarEnd colEnd = IsOuterStackSegment(options, series, ChartType.Column, i, v >= 0)
-                    ? (v >= 0 ? BarEnd.Top : BarEnd.Bottom)
+                BarEnd colEnd = IsOuterStackSegment(options, series, i, v >= 0)
+                    ? (toY <= fromY ? BarEnd.Top : BarEnd.Bottom)
                     : BarEnd.None;
                 AppendBarShape(sb, "  ", clipId, x, y, barWidth, barH, colEnd,
                     Escape(color), "0.85", string.Empty, series, options,
-                    animated, x, baseYPx, barWidth, 0, dur, easing);
+                    animated, x, fromY, barWidth, 0, dur, easing);
 
                 if (series.DataLabel.Enabled && barH > 12)
                     AppendSegmentDataLabel(sb, x + barWidth / 2, y + barH / 2 + 4 + series.DataLabel.VerticalOffset.GetValueOrDefault(),
-                        vertical: true, y, y + barH, FormatDataLabel(v, series.DataLabel.FormatString),
+                        vertical: true, y, y + barH, FormatDataLabel(v, series.DataLabel.FormatString, options.DisplayCulture),
                         series.DataLabel.TextColor ?? options.Theme.TextColor, series.DataLabel.BackgroundColor, series.DataLabel.TextFontSize);
 
                 // Tooltip in overlay (always on top of all stacked bars)
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    tooltipLayer.AppendLine($"  <g class=\"data-point\">");
+                    BeginDataPoint(tooltipLayer, options, i, series.Data[i]!.Value, series.Name, CategoryLabel(options, i), color,
+                        x + barWidth / 2, y - 8, TooltipValue(v, options));
                     AppendHoverBandV(tooltipLayer, options, PaddingLeft + groupWidth * i + groupWidth / 2.0, groupWidth, plotHeight);
                     tooltipLayer.AppendLine($"  <rect x=\"{F(x)}\" y=\"{F(y)}\" width=\"{F(barWidth)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, x + barWidth / 2, y - 8, series.Name, v, svgWidth, svgHeight, options.Tooltip,
+                    AppendTooltip(tooltipLayer, x + barWidth / 2, y - 8, series.Name, v, svgWidth, svgHeight, options,
                         color, PaddingTop, PaddingTop + plotHeight);
                     tooltipLayer.AppendLine($"  </g>");
                 }
@@ -922,7 +985,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (!string.IsNullOrEmpty(bgColor))
             {
                 // Background pill dimensions scale with the font size
-                double bw = text.Length * fs * 0.62 + 10;  // estimated text width + 5 px padding each side
+                double bw = TextLength(text) * fs * 0.62 + 10;  // estimated text width + 5 px padding each side
                 double bh = fs * 1.5;                       // ~cap-height + descenders + padding
                 double bx = x - bw / 2;
                 double by = y - fs * 1.05;                  // anchor above baseline
@@ -1070,7 +1133,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
         private static LabelBox DataLabelBox(double x, double y, string text, double fs, bool hasBg)
         {
             const double gap = 2.0;   // keep a hair of space between neighbouring labels / lines
-            double halfW = (text.Length * fs * (hasBg ? 0.62 : 0.6) + (hasBg ? 10 : 0)) / 2 + gap;
+            double halfW = (TextLength(text) * fs * (hasBg ? 0.62 : 0.6) + (hasBg ? 10 : 0)) / 2 + gap;
             double top   = y - fs * (hasBg ? 1.05 : 0.9) - gap;
             double bot   = y + fs * (hasBg ? 0.45 : 0.25) + gap;
             return new LabelBox(x - halfW, top, x + halfW, bot);
@@ -1184,6 +1247,22 @@ namespace TerraFluent.Chart.Reporting.Rendering
             QueueDataLabel(sb, candidates, LabelPriorityBar, text, fill, bgColor, fontSize);
         }
 
+        /// <summary>
+        /// Queues a label just past the free end of a horizontal bar, or just inside that end when there
+        /// is no room outside. <paramref name="centerY"/> is the middle of the bar.
+        /// </summary>
+        private static void AppendBarEndDataLabel(StringBuilder sb, double endX, bool growsRight,
+            double barWidth, double centerY, string text, string fill, string? bgColor, int? fontSize)
+        {
+            double fs     = DataLabelFontPx(fontSize);
+            double halfW  = DataLabelBox(0, 0, text, fs, !string.IsNullOrEmpty(bgColor)).X2;
+            double offset = (growsRight ? 1 : -1) * (halfW + 4);
+            double y      = centerY + fs * 0.35;
+            var candidates = new List<(double x, double y)> { (endX + offset, y) };
+            if (barWidth > 2 * halfW + 8) candidates.Add((endX - offset, y));
+            QueueDataLabel(sb, candidates, LabelPriorityBar, text, fill, bgColor, fontSize);
+        }
+
         // Length of segment s that falls inside box b (expanded by the stroke half-width), via
         // Liang–Barsky clipping; 0 when the segment misses the box. Allocation-free: it runs for
         // every candidate × nearby segment.
@@ -1276,71 +1355,89 @@ namespace TerraFluent.Chart.Reporting.Rendering
             sb.Append(region, pos, region.Length - pos);
         }
 
-        private static string FormatDataLabel(double v, string? format)
+        private static string FormatDataLabel(double v, string? format, CultureInfo? culture)
         {
-            if (string.IsNullOrEmpty(format)) return FormatTick(v);
-            return ApplyValueTemplate(format!, v);
+            if (string.IsNullOrEmpty(format)) return FormatTick(v, culture);
+            return ApplyValueTemplate(format!, v, culture, FormatTick);
         }
 
         // ------------------------------------------------------------------ stacking helpers
 
-        private static double ComputeStackedYMax(List<Series> seriesList)
-        {
-            // Find the highest stack sum across all column data points
-            int maxPoints = 0;
-            foreach (var s in seriesList)
-                if (s.Type == ChartType.Column && s.Visible && s.Data.Count > maxPoints)
-                    maxPoints = s.Data.Count;
+        private static bool IsStackable(Series s)
+            => s.Type == ChartType.Column || s.Type == ChartType.Bar || s.Type == ChartType.Area;
 
-            double max = 0;
-            for (int i = 0; i < maxPoints; i++)
+        /// <summary>
+        /// Lowest negative and highest positive stack total over all categories. Each chart type forms
+        /// its own stack; positive and negative values stack away from zero independently.
+        /// </summary>
+        private static (double Min, double Max) StackExtent(List<Series> seriesList)
+        {
+            double min = 0, max = 0;
+            foreach (var type in new[] { ChartType.Column, ChartType.Bar, ChartType.Area })
             {
-                double sum = 0;
-                foreach (var s in seriesList)
-                    if (s.Type == ChartType.Column && s.Visible && i < s.Data.Count && s.Data[i].HasValue && s.Data[i]!.Value > 0)
-                        sum += s.Data[i]!.Value;
-                if (sum > max) max = sum;
+                var stack = seriesList.FindAll(s => s.Visible && s.Type == type);
+                int points = 0;
+                foreach (var s in stack) points = Math.Max(points, s.Data.Count);
+                for (int i = 0; i < points; i++)
+                {
+                    double positive = 0, negative = 0;
+                    foreach (var s in stack)
+                    {
+                        if (i >= s.Data.Count || !s.Data[i].HasValue) continue;
+                        double v = s.Data[i]!.Value;
+                        if (v >= 0) positive += v; else negative += v;
+                    }
+                    min = Math.Min(min, negative);
+                    max = Math.Max(max, positive);
+                }
             }
-            return max > 0 ? max : 1;
+            return (min, max);
         }
 
-        private static double ComputeStackedAreaYMin(List<Series> seriesList)
+        /// <summary>
+        /// For each point of a stacked series: the value its segment starts at and the amount it adds
+        /// (a share of the category total for percent stacking). Null where the point has no value.
+        /// </summary>
+        private static (double Base, double Value)?[] StackSegments(ChartOptions options, Series series)
         {
-            int maxPoints = 0;
-            foreach (var s in seriesList)
-                if (s.Type == ChartType.Area && s.Visible && s.Data.Count > maxPoints)
-                    maxPoints = s.Data.Count;
-
-            double min = 0;
-            for (int i = 0; i < maxPoints; i++)
+            var stack = options.Series.FindAll(s => InSameStack(options, s, series));
+            var segments = new (double Base, double Value)?[series.Data.Count];
+            for (int i = 0; i < segments.Length; i++)
             {
-                double sum = 0;
-                foreach (var s in seriesList)
-                    if (s.Type == ChartType.Area && s.Visible && i < s.Data.Count && s.Data[i].HasValue && s.Data[i]!.Value < 0)
-                        sum += s.Data[i]!.Value;
-                if (sum < min) min = sum;
+                if (!series.Data[i].HasValue) continue;
+
+                double scale = 1;
+                if (options.Stacking == Stacking.Percent)
+                {
+                    double total = 0;
+                    foreach (var s in stack)
+                        if (i < s.Data.Count && s.Data[i].HasValue) total += Math.Abs(s.Data[i]!.Value);
+                    if (total > 0) scale = 100 / total;
+                }
+
+                double value = series.Data[i]!.Value * scale;
+                double from  = 0;
+                foreach (var s in stack)
+                {
+                    if (s == series) break;
+                    if (i >= s.Data.Count || !s.Data[i].HasValue) continue;
+                    double below = s.Data[i]!.Value * scale;
+                    if (value >= 0 ? below >= 0 : below < 0) from += below;
+                }
+                segments[i] = (from, value);
             }
-            return min;
+            return segments;
         }
 
-        private static double ComputeStackedAreaYMax(List<Series> seriesList)
-        {
-            int maxPoints = 0;
-            foreach (var s in seriesList)
-                if (s.Type == ChartType.Area && s.Visible && s.Data.Count > maxPoints)
-                    maxPoints = s.Data.Count;
+        private static bool InSameStack(ChartOptions options, Series a, Series b)
+            => a.Visible && a.Type == b.Type && AxisIndexOf(options, a) == AxisIndexOf(options, b);
 
-            double max = 0;
-            for (int i = 0; i < maxPoints; i++)
-            {
-                double sum = 0;
-                foreach (var s in seriesList)
-                    if (s.Type == ChartType.Area && s.Visible && i < s.Data.Count && s.Data[i].HasValue && s.Data[i]!.Value > 0)
-                        sum += s.Data[i]!.Value;
-                if (sum > max) max = sum;
-            }
-            return max > 0 ? max : 1;
-        }
+        /// <summary>
+        /// Axis fraction of a bar edge. A logarithmic axis cannot show zero or less, so such an edge
+        /// sits at the lowest value of the scale.
+        /// </summary>
+        private static double BarFrac(double value, double start, double end, bool log)
+            => Frac(log && value <= 0 ? Math.Min(start, end) : value, start, end, log);
 
     }
 }

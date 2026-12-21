@@ -23,22 +23,23 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double charW    = Math.Max(1.0, fontPx * 0.6);
             int    maxChars = Math.Max(1, (int)(maxWidth / charW));
 
-            if (text!.Length <= maxChars) { lines.Add(text); return lines; }
+            if (TextLength(text) <= maxChars) { lines.Add(text!); return lines; }
 
             var current = new StringBuilder();
             void Flush() { lines.Add(current.ToString()); current.Clear(); }
 
-            foreach (var word in text.Split(' '))
+            foreach (var word in text!.Split(' '))
             {
                 string w = word;
                 // Hard-break a single word that is wider than a whole line.
-                while (w.Length > maxChars)
+                while (TextLength(w) > maxChars)
                 {
                     if (current.Length > 0) Flush();
-                    lines.Add(w.Substring(0, maxChars));
-                    w = w.Substring(maxChars);
+                    int fits = FittingPrefix(w, maxChars);
+                    lines.Add(w.Substring(0, fits));
+                    w = w.Substring(fits);
                 }
-                int projected = current.Length + (current.Length > 0 ? 1 : 0) + w.Length;
+                double projected = TextLength(current.ToString()) + (current.Length > 0 ? 1 : 0) + TextLength(w);
                 if (projected > maxChars && current.Length > 0) Flush();
                 if (current.Length > 0) current.Append(' ');
                 current.Append(w);
@@ -49,7 +50,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (lines.Count > maxLines)
             {
                 string last = lines[maxLines - 1];
-                if (last.Length > maxChars - 1) last = last.Substring(0, Math.Max(0, maxChars - 1));
+                if (TextLength(last) > maxChars - 1) last = last.Substring(0, FittingPrefix(last, maxChars - 1));
                 lines[maxLines - 1] = last.TrimEnd() + "\u2026";
                 lines.RemoveRange(maxLines, lines.Count - maxLines);
             }
@@ -67,7 +68,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
             bool   hasCats = options.XAxis.Categories?.Count > 0;
             double xOffset = hasCats ? step / 2.0 : 0.0;
-            bool   yLog    = IsLog(series.YAxisIndex == 1 ? options.YAxis2 : options.YAxis);
+            bool   yLog    = IsLog(AxisOf(options, series));
 
             // Coordinate helpers — mirror the same transform used by AppendLineSeries.
             double Px(int i) => PaddingLeft + xOffset + i * step;
@@ -147,7 +148,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     double mpx      = Px(maxIdx);
                     double mpy      = Py(maxVal);
                     string shortVal = SeriesAnalyzer.FormatShort(maxVal);
-                    double badgeW   = shortVal.Length * 6.5 + BadgePadX * 2;
+                    double badgeW   = TextLength(shortVal) * 6.5 + BadgePadX * 2;
                     string posColor = options.Theme.PositiveColor;
 
                     // Prefer badge ABOVE the point; flip BELOW when too close to the top edge
@@ -172,7 +173,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     double mpx      = Px(minIdx);
                     double mpy      = Py(minVal);
                     string shortVal = SeriesAnalyzer.FormatShort(minVal);
-                    double badgeW   = shortVal.Length * 6.5 + BadgePadX * 2;
+                    double badgeW   = TextLength(shortVal) * 6.5 + BadgePadX * 2;
                     string negColor = options.Theme.NegativeColor;
 
                     // Prefer badge BELOW the point; flip ABOVE when too close to the bottom edge
@@ -210,7 +211,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 const double NarrCharW = 7.0;
                 const double NarrPadX  = 10.0;
                 const double NarrH     = 20.0;
-                double textW   = narrative.Length * NarrCharW;
+                double textW   = TextLength(narrative) * NarrCharW;
                 double pillW   = textW + NarrPadX * 2;
                 // Bottom-right corner, inset from the plot edges so it never clips
                 double pillX   = PaddingLeft + plotWidth - pillW - 6;
@@ -225,6 +226,63 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
         /// <summary>Short-hand: format a coordinate to 1 decimal place, invariant culture.</summary>
         private static string F(double v) => v.ToString("F1", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Formats a number that is not a coordinate: an opacity, a gradient offset, a share or a
+        /// duration in seconds. One decimal is a tenth of a pixel but a tenth of the whole range here.
+        /// </summary>
+        private static string Ratio(double v) => v.ToString("0.0###", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Length of <paramref name="text"/> counted in Latin characters, for estimating its pixel width
+        /// as <c>TextLength × font size × 0.6</c>. A full-width East Asian character or an emoji takes a
+        /// whole em, and a combining mark takes no room at all.
+        /// </summary>
+        private static double TextLength(string? text)
+        {
+            const double FullWidth = 1 / 0.6;
+            double length = 0;
+            foreach (char c in text ?? string.Empty)
+            {
+                if (c < 0x300) length++;
+                else if (IsFullWidth(c) || char.IsHighSurrogate(c)) length += FullWidth;
+                else if (char.IsLowSurrogate(c)) continue; // counted with its high surrogate
+                else
+                {
+                    var category = CharUnicodeInfo.GetUnicodeCategory(c);
+                    if (category != UnicodeCategory.NonSpacingMark && category != UnicodeCategory.EnclosingMark
+                        && category != UnicodeCategory.Format)
+                        length++;
+                }
+            }
+            return length;
+        }
+
+        /// <summary>East Asian Wide and Fullwidth blocks of the Basic Multilingual Plane.</summary>
+        private static bool IsFullWidth(char c)
+            => (c >= 0x1100 && c <= 0x115F)    // Hangul Jamo
+            || (c >= 0x2E80 && c <= 0xA4CF)    // CJK radicals, kana, ideographs, Yi
+            || (c >= 0xAC00 && c <= 0xD7A3)    // Hangul syllables
+            || (c >= 0xF900 && c <= 0xFAFF)    // CJK compatibility ideographs
+            || (c >= 0xFE30 && c <= 0xFE4F)    // CJK compatibility forms
+            || (c >= 0xFF00 && c <= 0xFF60)    // full-width forms
+            || (c >= 0xFFE0 && c <= 0xFFE6);
+
+        /// <summary>
+        /// Number of leading characters of <paramref name="text"/> that fit in <paramref name="maxLength"/>
+        /// (see <see cref="TextLength"/>): at least one, and never half of a surrogate pair.
+        /// </summary>
+        private static int FittingPrefix(string text, double maxLength)
+        {
+            int n = 0;
+            while (n < text.Length)
+            {
+                int next = char.IsHighSurrogate(text[n]) && n + 1 < text.Length ? n + 2 : n + 1;
+                if (n > 0 && TextLength(text.Substring(0, next)) > maxLength) break;
+                n = next;
+            }
+            return n;
+        }
 
         /// <summary>
         /// Appends <paramref name="v"/> exactly as <see cref="F(double)"/> would format it, but
@@ -279,8 +337,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // ---- Legacy path (no LabelLayout configured) --------------------------------
             if (ll == null)
             {
-                int maxLen = 0;
-                foreach (var c in cats) if (c.Length > maxLen) maxLen = c.Length;
+                double maxLen = 0;
+                foreach (var c in cats) maxLen = Math.Max(maxLen, TextLength(c));
                 int rot = options.XAxis.LabelRotation
                     ?? (maxLen * 7.0 * scale > step * 0.8 ? -45 : 0);
                 bool xIsDateLeg = options.XAxis.Type == Enums.AxisType.DateTime;
@@ -327,7 +385,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 double maxLabelW = 0;
                 foreach (var c in cats)
                 {
-                    double w = c.Length * charW;
+                    double w = TextLength(c) * charW;
                     if (w > maxLabelW) maxLabelW = w;
                 }
                 double radAbs = Math.Abs(rot) * Math.PI / 180.0;
@@ -409,7 +467,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 double maxLabelW = 0;
                 foreach (var c in cats)
                 {
-                    double w = c.Length * charW;
+                    double w = TextLength(c) * charW;
                     if (w > maxLabelW) maxLabelW = w;
                 }
                 double radAbs = Math.Abs(resolvedRotation) * Math.PI / 180.0;
@@ -450,7 +508,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 {
                     current.Append(word);
                 }
-                else if (current.Length + 1 + word.Length <= maxChars)
+                else if (TextLength(current.ToString()) + 1 + TextLength(word) <= maxChars)
                 {
                     current.Append(' ');
                     current.Append(word);
@@ -565,39 +623,50 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
         /// <summary>
         /// Converts non-finite numeric inputs (NaN/Infinity) into safe render-time values.
-        /// Nullable scalar data points are turned into gaps; structured points with any
-        /// non-finite numeric component are dropped.
+        /// Nullable scalar data points are turned into gaps; bubbles and heatmap cells, which carry
+        /// their own position, are dropped. Ranges, boxes and candles are placed by index, so they
+        /// stay in the list and their renderers skip them (see <c>IsDrawable</c>).
         /// </summary>
-        private static void SanitizeNonFiniteInputs(ChartOptions options)
+        /// <returns><paramref name="options"/> itself, or a cleaned copy: the caller's data is never touched.</returns>
+        private static ChartOptions WithFiniteInputs(ChartOptions options)
         {
-            static bool Finite(double v) => !(double.IsNaN(v) || double.IsInfinity(v));
+            static bool Bad(double? v) => v.HasValue && !IsFinite(v.Value);
+            static bool BadAxis(Axis? a) => a != null && (Bad(a.Min) || Bad(a.Max) || Bad(a.TickInterval));
+            static bool BadBubble(BubblePoint p) => !IsFinite(p.X) || !IsFinite(p.Y) || !IsFinite(p.Z);
+            static bool BadCell(HeatmapPoint p) => !IsFinite(p.Value);
 
-            static void SanitizeAxis(Axis axis)
+            if (!BadAxis(options.XAxis) && !BadAxis(options.YAxis) && !BadAxis(options.YAxis2)
+                && !options.Series.Exists(s => s.Data.Exists(Bad) || s.BubbleData.Exists(BadBubble) || s.HeatmapData.Exists(BadCell)))
+                return options;
+
+            options = options.Clone();
+            foreach (var axis in new[] { options.XAxis, options.YAxis, options.YAxis2 })
             {
-                if (axis.Min.HasValue && !Finite(axis.Min.Value)) axis.Min = null;
-                if (axis.Max.HasValue && !Finite(axis.Max.Value)) axis.Max = null;
-                if (axis.TickInterval.HasValue && !Finite(axis.TickInterval.Value)) axis.TickInterval = null;
+                if (axis == null) continue;
+                if (Bad(axis.Min)) axis.Min = null;
+                if (Bad(axis.Max)) axis.Max = null;
+                if (Bad(axis.TickInterval)) axis.TickInterval = null;
             }
-
-            SanitizeAxis(options.XAxis);
-            SanitizeAxis(options.YAxis);
-            if (options.YAxis2 != null) SanitizeAxis(options.YAxis2);
 
             foreach (var series in options.Series)
             {
                 for (int i = 0; i < series.Data.Count; i++)
-                {
-                    if (series.Data[i].HasValue && !Finite(series.Data[i]!.Value))
-                        series.Data[i] = null;
-                }
-
-                series.BubbleData.RemoveAll(p => !Finite(p.X) || !Finite(p.Y) || !Finite(p.Z));
-                series.RangeData.RemoveAll(p => !Finite(p.Low) || !Finite(p.High));
-                series.BoxPlotData.RemoveAll(p => !Finite(p.Low) || !Finite(p.Q1) || !Finite(p.Median) || !Finite(p.Q3) || !Finite(p.High));
-                series.OhlcData.RemoveAll(p => !Finite(p.Open) || !Finite(p.High) || !Finite(p.Low) || !Finite(p.Close));
-                series.HeatmapData.RemoveAll(p => !Finite(p.Value));
+                    if (Bad(series.Data[i])) series.Data[i] = null;
+                series.BubbleData.RemoveAll(BadBubble);
+                series.HeatmapData.RemoveAll(BadCell);
             }
+            return options;
         }
+
+        private static bool IsFinite(double v) => !(double.IsNaN(v) || double.IsInfinity(v));
+
+        private static bool IsDrawable(RangePoint p) => IsFinite(p.Low) && IsFinite(p.High);
+
+        private static bool IsDrawable(BoxPlotPoint p)
+            => IsFinite(p.Low) && IsFinite(p.Q1) && IsFinite(p.Median) && IsFinite(p.Q3) && IsFinite(p.High);
+
+        private static bool IsDrawable(OhlcPoint p)
+            => IsFinite(p.Open) && IsFinite(p.High) && IsFinite(p.Low) && IsFinite(p.Close);
 
         /// <summary>
         /// XML-escapes a user-provided string for safe emission into SVG/XML markup.
@@ -616,6 +685,30 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 .Replace("\"", "&quot;")
                 .Replace("'", "&apos;");
             return StripInvalidXmlChars(escaped);
+        }
+
+        /// <summary>
+        /// Writes <paramref name="text"/> as a quoted JavaScript (and JSON) string literal. Use this,
+        /// not <see cref="Escape"/>, for text inside the script: entities such as <c>&amp;amp;</c> are
+        /// not decoded there. The result can close neither the CDATA section nor an HTML script element.
+        /// </summary>
+        private static string JsString(string? text)
+        {
+            var sb = new StringBuilder((text?.Length ?? 0) + 2).Append('"');
+            for (int i = 0; i < (text?.Length ?? 0); i++)
+            {
+                char c = text![i];
+                if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                    sb.Append(c).Append(text[++i]);
+                else if (c == '"' || c == '\\')
+                    sb.Append('\\').Append(c);
+                else if (c < 0x20 || c == '<' || c == '>' || c == '&' || c == '\u2028' || c == '\u2029'
+                         || char.IsSurrogate(c) || c > 0xFFFD)
+                    sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                else
+                    sb.Append(c);
+            }
+            return sb.Append('"').ToString();
         }
 
         /// <summary>Returns <c>true</c> if <paramref name="c"/> is a legal XML 1.0 character.</summary>

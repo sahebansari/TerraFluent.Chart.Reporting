@@ -14,14 +14,12 @@ namespace TerraFluent.Chart.Reporting.Rendering
             int plotWidth, int plotHeight, string clipId)
         {
             bool yLog = IsLog(options.YAxis);
-            var (yMin, yMax) = ResolvePrimaryYBounds(options);
+            var (yMin, yMax) = ResolveAxisScale(options);
 
             var cats = options.XAxis.Categories;
             bool hasCats = cats != null && cats.Count > 0;
             double catStep = hasCats ? (double)plotWidth / cats!.Count : 0;
-            double xMin = options.XAxis.Min ?? 0;
-            double xMax = options.XAxis.Max ?? 1;
-            if (Math.Abs(xMax - xMin) < double.Epsilon) xMax = xMin + 1;
+            var (xMin, xMax) = ResolveNumericXBounds(options);
 
             double MapX(double x) => hasCats
                 ? PaddingLeft + (x + 0.5) * catStep
@@ -29,7 +27,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double MapY(double y) => PaddingTop + plotHeight - Frac(y, yMin, yMax, yLog) * plotHeight;
 
             bool   _anim  = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string _aDur  = _anim ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string _aDur  = _anim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string _aEase = _anim ? SmilEasing(options.Animation.Easing) : string.Empty;
             if (_anim)
             {
@@ -111,7 +109,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         // Optional background box sized to the estimated text extent.
                         if (a.BackgroundColor != null && !string.IsNullOrEmpty(a.Text))
                         {
-                            double tw = a.Text!.Length * a.FontSize * 0.6 + 10;
+                            double tw = TextLength(a.Text) * a.FontSize * 0.6 + 10;
                             double th = a.FontSize + 8;
                             double bx = anchor == "start" ? lx - 5
                                       : anchor == "end"   ? lx - tw + 5
@@ -167,7 +165,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 double origLx  = mapX(a.X) + a.OffsetX;
                 double origLy  = mapY(a.Y) + a.OffsetY;
-                double tw      = (a.Text?.Length ?? 0) * a.FontSize * 0.6 + 10;
+                double tw      = TextLength(a.Text) * a.FontSize * 0.6 + 10;
                 double th      = a.FontSize + 4;
                 double anchorX = mapX(a.X);
                 double anchorY = mapY(a.Y);
@@ -236,7 +234,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (pts.Count == 0) return;
             int n = pts.Count;
 
-            bool yLog = IsLog(options.YAxis);
+            bool yLog = IsLog(AxisOf(options, series));
             bool hasCats = options.XAxis.Categories?.Count > 0;
             int catCount = hasCats ? options.XAxis.Categories!.Count : n;
             double groupW = (double)plotWidth / catCount;
@@ -253,12 +251,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double strokeW  = series.BorderWidth > 0 ? series.BorderWidth : 1.0;
 
             bool   anim  = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string aDur  = anim ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string aDur  = anim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string aEase = anim ? SmilEasing(options.Animation.Easing) : string.Empty;
 
             for (int i = 0; i < n; i++)
             {
                 var p   = pts[i];
+                if (!IsDrawable(p)) continue;
                 bool up = p.Close >= p.Open;
                 string fill = up ? Escape(upFill) : Escape(downFill);
                 string line = wick ?? fill;
@@ -290,12 +289,12 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     sb.AppendLine($"  <rect clip-path=\"url(#{clipId})\" x=\"{F(xL)}\" y=\"{F(bodyTop)}\" width=\"{F(bodyW)}\" height=\"{F(bodyH)}\" fill=\"{fill}\" stroke=\"{line}\" stroke-width=\"{F(strokeW)}\"/>");
                 }
 
-                if (options.RenderMode != SvgMode.Static && options.Tooltip.Enabled)
+                if (options.RenderMode != SvgMode.Static)
                 {
-                    tooltipLayer.AppendLine("  <g class=\"data-point\">");
+                    BeginDataPoint(tooltipLayer, options, i, p.Close, series.Name, CategoryLabel(options, i), up ? upFill : downFill, cx, bodyTop);
                     AppendHoverBandV(tooltipLayer, options, cx, groupW, plotHeight);
-                    tooltipLayer.AppendLine($"    <rect x=\"{F(xL)}\" y=\"{F(yHi)}\" width=\"{F(bodyW)}\" height=\"{F(Math.Max(1.0, yLo - yHi))}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, cx, bodyTop, series.Name, p.Close, svgWidth, svgHeight, options.Tooltip, up ? upFill : downFill);
+                    tooltipLayer.AppendLine($"    <rect x=\"{F(xL)}\" y=\"{F(Math.Min(yHi, yLo))}\" width=\"{F(bodyW)}\" height=\"{F(Math.Max(1.0, Math.Abs(yLo - yHi)))}\" class=\"hit-area\" stroke=\"none\"/>");
+                    AppendTooltip(tooltipLayer, cx, bodyTop, series.Name, p.Close, svgWidth, svgHeight, options, up ? upFill : downFill);
                     tooltipLayer.AppendLine("  </g>");
                 }
             }
@@ -311,7 +310,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (pts.Count == 0) return;
             int n = pts.Count;
 
-            bool yLog = IsLog(options.YAxis);
+            bool yLog = IsLog(AxisOf(options, series));
             bool hasCats = options.XAxis.Categories?.Count > 0;
             int catCount = hasCats ? options.XAxis.Categories!.Count : n;
             double groupW = (double)plotWidth / catCount;
@@ -324,12 +323,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double strokeW   = series.BorderWidth > 0 ? series.BorderWidth : 1.5;
 
             bool   anim  = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string aDur  = anim ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string aDur  = anim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string aEase = anim ? SmilEasing(options.Animation.Easing) : string.Empty;
 
             for (int i = 0; i < n; i++)
             {
                 var p   = pts[i];
+                if (!IsDrawable(p)) continue;
                 bool up = p.Close >= p.Open;
                 string stroke = Escape(up ? upColor : downColor);
                 double cx  = PaddingLeft + groupW * i + groupW / 2.0;
@@ -359,12 +359,12 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     sb.AppendLine($"  <line clip-path=\"url(#{clipId})\" x1=\"{F(cx)}\" y1=\"{F(yClose)}\" x2=\"{F(cx + tickW)}\" y2=\"{F(yClose)}\" stroke=\"{stroke}\" stroke-width=\"{F(strokeW)}\"/>");
                 }
 
-                if (options.RenderMode != SvgMode.Static && options.Tooltip.Enabled)
+                if (options.RenderMode != SvgMode.Static)
                 {
-                    tooltipLayer.AppendLine("  <g class=\"data-point\">");
+                    BeginDataPoint(tooltipLayer, options, i, p.Close, series.Name, CategoryLabel(options, i), up ? upColor : downColor, cx, yHi);
                     AppendHoverBandV(tooltipLayer, options, cx, groupW, plotHeight);
-                    tooltipLayer.AppendLine($"    <rect x=\"{F(cx - tickW)}\" y=\"{F(yHi)}\" width=\"{F(tickW * 2)}\" height=\"{F(Math.Max(1.0, yLo - yHi))}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, cx, yHi, series.Name, p.Close, svgWidth, svgHeight, options.Tooltip, up ? upColor : downColor);
+                    tooltipLayer.AppendLine($"    <rect x=\"{F(cx - tickW)}\" y=\"{F(Math.Min(yHi, yLo))}\" width=\"{F(tickW * 2)}\" height=\"{F(Math.Max(1.0, Math.Abs(yLo - yHi)))}\" class=\"hit-area\" stroke=\"none\"/>");
+                    AppendTooltip(tooltipLayer, cx, yHi, series.Name, p.Close, svgWidth, svgHeight, options, up ? upColor : downColor);
                     tooltipLayer.AppendLine("  </g>");
                 }
             }

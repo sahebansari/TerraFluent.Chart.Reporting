@@ -44,7 +44,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     double miW  = 0;
                     foreach (var g in groups)
                     {
-                        double w = sR_e * 2 + 8.0 + $"{g.Name} ({g.Seats})".Length * cW_e + 20.0;
+                        double w = sR_e * 2 + 8.0 + TextLength($"{g.Name} ({g.Seats})") * cW_e + 20.0;
                         if (w > miW) miW = w;
                     }
                     double av_e = svgWidth - 24.0 - legL.Padding * 2;
@@ -193,7 +193,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             }
 
             bool   anim = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string dur  = anim ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string dur  = anim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string ease = anim ? SmilEasing(options.Animation.Easing) : string.Empty;
 
             // ── Emit one <g> per party so each has a stable id for toggle/hover ────
@@ -269,7 +269,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     // ── Label text ──────────────────────────────────────────────────────────
                     string labelText = string.IsNullOrEmpty(series.DataLabel.FormatString)
                         ? groups[pi].Seats.ToString(CultureInfo.InvariantCulture)
-                        : FormatDataLabel(groups[pi].Seats, series.DataLabel.FormatString);
+                        : FormatDataLabel(groups[pi].Seats, series.DataLabel.FormatString, options.DisplayCulture);
                     AppendDataLabel(sb, olx, oly, labelText,
                         series.DataLabel.TextColor ?? options.Theme.TextColor,
                         series.DataLabel.BackgroundColor,
@@ -321,19 +321,14 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     double tipTextX  = tipHPad + tipDotR * 2 + 5;
                     double tipY1     = tipVPad + tipFsz1 * 0.82;
                     double tipY2     = tipVPad + tipLH1 + tipGap + tipFsz2 * 0.82;
-                    string tipBg     = Escape(!string.IsNullOrEmpty(tt.BackgroundColor) ? tt.BackgroundColor : options.Theme.TooltipBackground);
-                    string tipFg     = Escape(!string.IsNullOrEmpty(tt.TextColor)       ? tt.TextColor       : options.Theme.TooltipTextColor);
+                    string tipBg     = JsString(!string.IsNullOrEmpty(tt.BackgroundColor) ? tt.BackgroundColor : options.Theme.TooltipBackground);
+                    string tipFg     = JsString(!string.IsNullOrEmpty(tt.TextColor)       ? tt.TextColor       : options.Theme.TooltipTextColor);
                     string tipShadow = tt.Shadow ? "drop-shadow(0 2px 6px rgba(0,0,0,0.28))" : "none";
-                    string tipTrans  = $"opacity {F(tt.TransitionDuration)}s";
-                    string tipFontFamilyLine = !string.IsNullOrEmpty(tt.FontFamily)
-                        ? $"tipLine1.style.fontFamily='{tt.FontFamily.Replace("\\", "\\\\").Replace("'", "\\'")}'; tipLine2.style.fontFamily='{tt.FontFamily.Replace("\\", "\\\\").Replace("'", "\\'")}';"
-                        : string.Empty;
-                    string tipBorderLine = tt.BorderWidth > 0 && !string.IsNullOrEmpty(tt.BorderColor)
-                        ? $"tipBgEl.setAttribute('stroke','{Escape(tt.BorderColor)}'); tipBgEl.setAttribute('stroke-width','{tt.BorderWidth}');"
-                        : string.Empty;
+                    string tipTrans  = $"opacity {Ratio(tt.TransitionDuration)}s";
+                    bool   hasBorder = tt.BorderWidth > 0 && !string.IsNullOrEmpty(tt.BorderColor);
                     // Format templates: {label} = party name, {value} = seat count
-                    string jsLine1Fmt = (!string.IsNullOrEmpty(tt.Format)      ? tt.Format      : "{label}"     ).Replace("\\", "\\\\").Replace("'", "\\'");
-                    string jsLine2Fmt = (!string.IsNullOrEmpty(tt.PointFormat) ? tt.PointFormat : "Representatives: {value}").Replace("\\", "\\\\").Replace("'", "\\'");
+                    string line1Fmt = JsString(!string.IsNullOrEmpty(tt.Format)      ? tt.Format      : "{label}");
+                    string line2Fmt = JsString(!string.IsNullOrEmpty(tt.PointFormat) ? tt.PointFormat : "Representatives: {value}");
 
                     sb.AppendLine("  <script type=\"text/javascript\">");
                     sb.AppendLine("  <![CDATA[");
@@ -348,6 +343,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     {
                         sb.AppendLine("    var vb = svg.viewBox ? svg.viewBox.baseVal : null;");
                         sb.AppendLine("    var svgW = (vb && vb.width)  ? vb.width  : (svg.clientWidth  || 760);");
+                        sb.AppendLine($"    var bgColor = {tipBg};");
+                        sb.AppendLine($"    var txtColor = {tipFg};");
                         sb.AppendLine("");
                         sb.AppendLine("    // ── Tooltip DOM ──────────────────────────────────────");
                         sb.AppendLine("    var tip = document.createElementNS('http://www.w3.org/2000/svg', 'g');");
@@ -362,20 +359,29 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         sb.AppendLine("    tipLine1.style.pointerEvents = 'none';");
                         sb.AppendLine($"   tipLine1.setAttribute('font-size', '{tipFsz1}');");
                         sb.AppendLine("    tipLine1.setAttribute('font-weight', '600');");
-                        sb.AppendLine($"   tipLine1.setAttribute('fill', '{tipFg}');");
+                        sb.AppendLine("    tipLine1.setAttribute('fill', txtColor);");
                         sb.AppendLine("    tipLine2.style.pointerEvents = 'none';");
                         sb.AppendLine($"   tipLine2.setAttribute('font-size', '{tipFsz2}');");
-                        sb.AppendLine($"   tipLine2.setAttribute('fill', '{tipFg}');");
+                        sb.AppendLine("    tipLine2.setAttribute('fill', txtColor);");
                         sb.AppendLine("    tipLine2.setAttribute('fill-opacity', '0.78');");
-                        if (!string.IsNullOrEmpty(tipFontFamilyLine))
-                            sb.AppendLine($"   {tipFontFamilyLine}");
+                        if (!string.IsNullOrEmpty(tt.FontFamily))
+                        {
+                            sb.AppendLine($"    var fontFamily = {JsString(tt.FontFamily)};");
+                            sb.AppendLine("    tipLine1.style.fontFamily = fontFamily; tipLine2.style.fontFamily = fontFamily;");
+                        }
+                        if (hasBorder)
+                        {
+                            sb.AppendLine($"    var borderColor = {JsString(tt.BorderColor)};");
+                            sb.AppendLine("    tipBgEl.setAttribute('stroke', borderColor);");
+                            sb.AppendLine($"    tipBgEl.setAttribute('stroke-width', '{tt.BorderWidth}');");
+                        }
                         sb.AppendLine("    tip.appendChild(tipBgEl); tip.appendChild(tipDotEl);");
                         sb.AppendLine("    tip.appendChild(tipLine1); tip.appendChild(tipLine2);");
                         sb.AppendLine("");
-                        sb.AppendLine($"   var line1Fmt = '{jsLine1Fmt}';");
-                        sb.AppendLine($"   var line2Fmt = '{jsLine2Fmt}';");
+                        sb.AppendLine($"    var line1Fmt = {line1Fmt};");
+                        sb.AppendLine($"    var line2Fmt = {line2Fmt};");
                         sb.AppendLine("    function applyFmt(fmt, lbl, val) {");
-                        sb.AppendLine("      return fmt.replace('{label}', lbl).replace('{value}', val);");
+                        sb.AppendLine("      return fmt.replace(/\\{label\\}|\\{value\\}/g, function(m) { return m === '{label}' ? lbl : val; });");
                         sb.AppendLine("    }");
                         sb.AppendLine("");
                         sb.AppendLine("    // moveTip: auto-fits width via getComputedTextLength");
@@ -391,10 +397,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         sb.AppendLine("      tipBgEl.setAttribute('x', bx); tipBgEl.setAttribute('y', by);");
                         sb.AppendLine("      tipBgEl.setAttribute('width', boxW); tipBgEl.setAttribute('height', boxH);");
                         sb.AppendLine($"     tipBgEl.setAttribute('rx', '{tipRx}');");
-                        sb.AppendLine($"     tipBgEl.setAttribute('fill', '{tipBg}');");
+                        sb.AppendLine("      tipBgEl.setAttribute('fill', bgColor);");
                         sb.AppendLine($"     tipBgEl.style.filter = '{tipShadow}';");
-                        if (!string.IsNullOrEmpty(tipBorderLine))
-                            sb.AppendLine($"     {tipBorderLine}");
+
                         sb.AppendLine($"     tipDotEl.setAttribute('cx', bx + hPad + dotR);");
                         sb.AppendLine($"     tipDotEl.setAttribute('cy', by + {F(tipVPad + tipLH1 * 0.5)});");
                         sb.AppendLine($"     tipDotEl.setAttribute('r', dotR);");
@@ -497,15 +502,15 @@ namespace TerraFluent.Chart.Reporting.Rendering
         /// <paramref name="items"/> must be sorted descending by value before the first call.
         /// </summary>
         private static void TreemapSplit(
-            List<(string Label, double Value, string Color)> items,
+            List<(int Index, string Label, double Value, string Color)> items,
             int start, int end,
             double x, double y, double w, double h,
-            List<(double X, double Y, double W, double H, string Label, double Value, string Color)> cells)
+            List<(double X, double Y, double W, double H, int Index, string Label, double Value, string Color)> cells)
         {
             if (start > end) return;
             if (start == end)
             {
-                cells.Add((x, y, w, h, items[start].Label, items[start].Value, items[start].Color));
+                cells.Add((x, y, w, h, items[start].Index, items[start].Label, items[start].Value, items[start].Color));
                 return;
             }
 

@@ -35,7 +35,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         if (!series.Data[j].HasValue || series.Data[j]!.Value <= 0) continue;
                         string label = options.XAxis.Categories?.Count > j
                             ? options.XAxis.Categories[j] : $"Slice {j + 1}";
-                        widthList.Add(label.Length * charW + symW + itemGap + colGap);
+                        widthList.Add(TextLength(label) * charW + symW + itemGap + colGap);
                     }
                 }
                 else if (series.Type == ChartType.Parliament)
@@ -43,11 +43,11 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     for (int j = 0; j < series.ParliamentData.Count; j++)
                     {
                         string label = $"{series.ParliamentData[j].Name} ({series.ParliamentData[j].Seats})";
-                        widthList.Add(label.Length * charW + symW + itemGap + colGap);
+                        widthList.Add(TextLength(label) * charW + symW + itemGap + colGap);
                     }
                 }
                 else
-                    widthList.Add(series.Name.Length * charW + symW + itemGap + colGap);
+                    widthList.Add(TextLength(series.Name) * charW + symW + itemGap + colGap);
             }
             if (widthList.Count == 0) return (0, 0);
 
@@ -160,7 +160,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double maxItemW = 0;
             for (int i = 0; i < items.Count; i++)
             {
-                double cw = items[i].Label.Length * charW + symW + itemGap + colGap;
+                double cw = TextLength(items[i].Label) * charW + symW + itemGap + colGap;
                 if (cw > maxItemW) maxItemW = cw;
             }
 
@@ -228,9 +228,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 // the bottom axis title for spacing; other charts use the XAxis title.
                 double tickLabelH = labelVertH > 0 ? labelVertH + 14.0 : 20.0;
                 bool isBarChart_ = options.Series.Exists(s => s.Type == ChartType.Bar && s.Visible);
-                bool hasBottomXTitle = isBarChart_
-                    ? options.Stacking == Stacking.None && !string.IsNullOrEmpty(options.YAxis?.Title)
-                    : !string.IsNullOrEmpty(options.XAxis?.Title);
+                bool hasBottomXTitle = !string.IsNullOrEmpty(isBarChart_ ? options.YAxis?.Title : options.XAxis?.Title);
                 double xTitleBlock = hasBottomXTitle ? 32.0 : 0.0; // 24 title + 8 gap after
                 blockY = PaddingTop + topLegendOffset + plotHeight + tickLabelH + 8.0 + xTitleBlock + leg.Y;
             }

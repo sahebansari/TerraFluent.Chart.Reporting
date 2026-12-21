@@ -1,0 +1,108 @@
+<svg id="pc-0" xmlns="http://www.w3.org/2000/svg" width="560" height="496" viewBox="0 0 560 496" role="img" aria-labelledby="pc-0-title" aria-describedby="pc-0-desc">
+  <title id="pc-0-title">data-table</title>
+  <desc id="pc-0-desc">data-table — Series: North, Rate. Categories: Jan to Jun. Values range from 0.04 to 1.2k.</desc>
+  <style>
+    #pc-0 text           { font-family: Inter, 'Segoe UI', Arial, sans-serif; }
+    #pc-0 .chart-title   { font: bold 16px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .chart-subtitle{ font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .axis-label    { font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .axis-title    { font: 13px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .legend-label  { font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .data-label    { font: bold 11px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; pointer-events: none; }
+    #pc-0 .axis-line     { stroke: #CCD6EB; stroke-width: 1; }
+    #pc-0 .grid-line     { stroke-width: 1; fill: none; }
+  </style>
+  <rect aria-hidden="true" width="560" height="496" rx="12" ry="12" fill="#FFFFFF"/>
+  <text x="280" y="42" text-anchor="middle" class="chart-title" fill="#333333">data-table</text>
+  <clipPath id="pc-0-clip"><rect x="76" y="92" width="452" height="152"/></clipPath>
+  <filter id="pc-0-clip-shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.22"/>
+  </filter>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="244.0" x2="528" y2="244.0"/>
+  <text class="axis-label" x="70" y="248.0" text-anchor="end" fill="#333333">0</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="219.4" x2="528" y2="219.4"/>
+  <text class="axis-label" x="70" y="223.4" text-anchor="end" fill="#333333">200</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="194.7" x2="528" y2="194.7"/>
+  <text class="axis-label" x="70" y="198.7" text-anchor="end" fill="#333333">400</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="170.1" x2="528" y2="170.1"/>
+  <text class="axis-label" x="70" y="174.1" text-anchor="end" fill="#333333">600</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="145.5" x2="528" y2="145.5"/>
+  <text class="axis-label" x="70" y="149.5" text-anchor="end" fill="#333333">800</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="120.9" x2="528" y2="120.9"/>
+  <text class="axis-label" x="70" y="124.9" text-anchor="end" fill="#333333">1k</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="96.2" x2="528" y2="96.2"/>
+  <text class="axis-label" x="70" y="100.2" text-anchor="end" fill="#333333">1.2k</text>
+  <line class="axis-line" x1="76" y1="92" x2="76" y2="244"/>
+  <text class="axis-label" x="113.7" y="260.0" text-anchor="middle" fill="#333333">Jan</text>
+  <text class="axis-label" x="189.0" y="260.0" text-anchor="middle" fill="#333333">Feb</text>
+  <text class="axis-label" x="264.3" y="260.0" text-anchor="middle" fill="#333333">Mar</text>
+  <text class="axis-label" x="339.7" y="260.0" text-anchor="middle" fill="#333333">Apr</text>
+  <text class="axis-label" x="415.0" y="260.0" text-anchor="middle" fill="#333333">May</text>
+  <text class="axis-label" x="490.3" y="260.0" text-anchor="middle" fill="#333333">Jun</text>
+  <line class="axis-line" x1="76" y1="244" x2="528" y2="244"/>
+  <linearGradient id="pc-0-clip-mcol-0" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#99C5F0"/>
+    <stop offset="1" stop-color="#7CB5EC"/>
+  </linearGradient>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M83.5,244.0 L83.5,241.8 A3.0,3.0 0 0 1 86.5,238.8 L140.8,238.8 A3.0,3.0 0 0 1 143.8,241.8 L143.8,244.0 Z" fill="url(#pc-0-clip-mcol-0)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M158.9,244.0 L158.9,240.2 A3.0,3.0 0 0 1 161.9,237.2 L216.1,237.2 A3.0,3.0 0 0 1 219.1,240.2 L219.1,244.0 Z" fill="url(#pc-0-clip-mcol-0)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M234.2,244.0 L234.2,242.3 A3.0,3.0 0 0 1 237.2,239.3 L291.5,239.3 A3.0,3.0 0 0 1 294.5,242.3 L294.5,244.0 Z" fill="url(#pc-0-clip-mcol-0)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M309.5,244.0 L309.5,238.3 A3.0,3.0 0 0 1 312.5,235.3 L366.8,235.3 A3.0,3.0 0 0 1 369.8,238.3 L369.8,244.0 Z" fill="url(#pc-0-clip-mcol-0)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M384.9,244.0 L384.9,239.1 A3.0,3.0 0 0 1 387.9,236.1 L442.1,236.1 A3.0,3.0 0 0 1 445.1,239.1 L445.1,244.0 Z" fill="url(#pc-0-clip-mcol-0)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M460.2,244.0 L460.2,237.1 A3.0,3.0 0 0 1 463.2,234.1 L517.5,234.1 A3.0,3.0 0 0 1 520.5,237.1 L520.5,244.0 Z" fill="url(#pc-0-clip-mcol-0)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <path clip-path="url(#pc-0-clip)" d="M113.7,244.0 L189.0,244.0" fill="none" stroke="#F7A35C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path clip-path="url(#pc-0-clip)" d="M339.7,92.0 L415.0,243.8 L490.3,243.6" fill="none" stroke="#F7A35C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="113.7" cy="244.0" r="4.0" fill="#FFFFFF" stroke="#F7A35C" stroke-width="2.0"/>
+  <circle cx="189.0" cy="244.0" r="4.0" fill="#FFFFFF" stroke="#F7A35C" stroke-width="2.0"/>
+  <circle cx="339.7" cy="92.0" r="4.0" fill="#FFFFFF" stroke="#F7A35C" stroke-width="2.0"/>
+  <circle cx="415.0" cy="243.8" r="4.0" fill="#FFFFFF" stroke="#F7A35C" stroke-width="2.0"/>
+  <circle cx="490.3" cy="243.6" r="4.0" fill="#FFFFFF" stroke="#F7A35C" stroke-width="2.0"/>
+  <rect x="236.0" y="282.0" width="12" height="12" rx="2" fill="#7CB5EC"/>
+  <text class="legend-label" x="254.0" y="292.0" fill="#333333">North</text>
+  <line x1="302.0" y1="288.0" x2="314.0" y2="288.0" stroke="#F7A35C" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="308.0" cy="288.0" r="4.0" fill="#FFFFFF" stroke="#F7A35C" stroke-width="2.0"/>
+  <text class="legend-label" x="320.0" y="292.0" fill="#333333">Rate</text>
+  <rect x="0" y="340" width="560" height="20" fill="rgba(128,128,128,0.12)"/>
+  <line x1="76" y1="340" x2="528" y2="340" stroke="rgba(128,128,128,0.30)" stroke-width="1"/>
+  <text x="189.0" y="355" text-anchor="middle" font-size="10" font-weight="600" fill="#333333">North</text>
+  <text x="415.0" y="355" text-anchor="middle" font-size="10" font-weight="600" fill="#333333">Rate</text>
+  <line x1="76" y1="360" x2="528" y2="360" stroke="rgba(128,128,128,0.12)" stroke-width="1"/>
+  <text x="72" y="375" text-anchor="end" font-size="10" fill="#333333">Jan</text>
+  <text x="189.0" y="375" text-anchor="middle" font-size="10" fill="#333333">42</text>
+  <text x="415.0" y="375" text-anchor="middle" font-size="10" fill="#333333">0.04</text>
+  <rect x="0" y="380" width="560" height="20" fill="rgba(128,128,128,0.05)"/>
+  <line x1="76" y1="380" x2="528" y2="380" stroke="rgba(128,128,128,0.12)" stroke-width="1"/>
+  <text x="72" y="395" text-anchor="end" font-size="10" fill="#333333">Feb</text>
+  <text x="189.0" y="395" text-anchor="middle" font-size="10" fill="#333333">55</text>
+  <text x="415.0" y="395" text-anchor="middle" font-size="10" fill="#333333">0.125</text>
+  <line x1="76" y1="400" x2="528" y2="400" stroke="rgba(128,128,128,0.12)" stroke-width="1"/>
+  <text x="72" y="415" text-anchor="end" font-size="10" fill="#333333">Mar</text>
+  <text x="189.0" y="415" text-anchor="middle" font-size="10" fill="#333333">38</text>
+  <text x="415.0" y="415" text-anchor="middle" font-size="10" fill="#333333">—</text>
+  <rect x="0" y="420" width="560" height="20" fill="rgba(128,128,128,0.05)"/>
+  <line x1="76" y1="420" x2="528" y2="420" stroke="rgba(128,128,128,0.12)" stroke-width="1"/>
+  <text x="72" y="435" text-anchor="end" font-size="10" fill="#333333">Apr</text>
+  <text x="189.0" y="435" text-anchor="middle" font-size="10" fill="#333333">71</text>
+  <text x="415.0" y="435" text-anchor="middle" font-size="10" fill="#333333">1234.5</text>
+  <line x1="76" y1="440" x2="528" y2="440" stroke="rgba(128,128,128,0.12)" stroke-width="1"/>
+  <text x="72" y="455" text-anchor="end" font-size="10" fill="#333333">May</text>
+  <text x="189.0" y="455" text-anchor="middle" font-size="10" fill="#333333">64</text>
+  <text x="415.0" y="455" text-anchor="middle" font-size="10" fill="#333333">2</text>
+  <rect x="0" y="460" width="560" height="20" fill="rgba(128,128,128,0.05)"/>
+  <line x1="76" y1="460" x2="528" y2="460" stroke="rgba(128,128,128,0.12)" stroke-width="1"/>
+  <text x="72" y="475" text-anchor="end" font-size="10" fill="#333333">Jun</text>
+  <text x="189.0" y="475" text-anchor="middle" font-size="10" fill="#333333">80</text>
+  <text x="415.0" y="475" text-anchor="middle" font-size="10" fill="#333333">3</text>
+</svg>

@@ -12,25 +12,12 @@ namespace TerraFluent.Chart.Reporting.Rendering
     {
         private static void AppendSeries(StringBuilder sb, ChartOptions options,
             int svgWidth, int svgHeight, int plotWidth, int plotHeight, string clipId,
-            StringBuilder tooltipLayer, int xAxisTitleY = -1)
+            StringBuilder tooltipLayer)
         {
-            // Pre-compute primary Y range (used for series on axis 0, or when no secondary axis).
-            // Shared with the axis ticks so labels and series always agree.
-            var (yMinPrimaryRaw, yMaxPrimaryRaw) = ResolvePrimaryYBounds(options);
-            bool primaryInv = options.YAxis.Inverted;
-            double yMinPrimary = primaryInv ? yMaxPrimaryRaw : yMinPrimaryRaw;
-            double yMaxPrimary = primaryInv ? yMinPrimaryRaw : yMaxPrimaryRaw;
-
-            // Pre-compute secondary Y range if YAxis2 is configured
-            double yMinSecondary = 0, yMaxSecondary = 1;
-            if (options.YAxis2 != null)
-            {
-                var secSeries = options.Series.FindAll(s => s.Visible && s.YAxisIndex == 1);
-                var (yMinSecRaw, yMaxSecRaw) = ResolveYBounds(options.YAxis2, secSeries);
-                bool secInv = options.YAxis2.Inverted;
-                yMinSecondary = secInv ? yMaxSecRaw : yMinSecRaw;
-                yMaxSecondary = secInv ? yMinSecRaw : yMaxSecRaw;
-            }
+            // Y scales, shared with the axis ticks so labels and series always agree. An inverted
+            // axis has its bounds swapped (Min > Max), which every renderer below must accept.
+            var primaryScale   = ResolveAxisScale(options);
+            var secondaryScale = options.YAxis2 != null ? ResolveAxisScale(options, 1) : primaryScale;
 
             // colourIdx tracks visible series so hidden/empty series don't shift the palette
             int colourIdx = 0;
@@ -55,8 +42,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 if (!hasData) continue;
 
                 // Select the correct Y range for this series
-                double yMin = series.YAxisIndex == 1 && options.YAxis2 != null ? yMinSecondary : yMinPrimary;
-                double yMax = series.YAxisIndex == 1 && options.YAxis2 != null ? yMaxSecondary : yMaxPrimary;
+                var (yMin, yMax) = AxisIndexOf(options, series) == 1 ? secondaryScale : primaryScale;
 
                 string color = series.Color ?? options.Theme.Colors[colourIdx % options.Theme.Colors.Length];
                 colourIdx++;  // advance AFTER assigning colour so hidden series don't consume a palette slot
@@ -99,22 +85,22 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     }
                     case ChartType.Column:
                         if (options.Stacking != Stacking.None)
-                            AppendStackedColumnSeries(sb, series, si, color, options, svgWidth, svgHeight, plotWidth, plotHeight, clipId, tooltipLayer);
+                            AppendStackedColumnSeries(sb, series, si, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         else
                             AppendColumnSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer, fillPaint);
                         break;
                     case ChartType.Bar:
                         if (options.Stacking != Stacking.None)
-                            AppendStackedBarSeries(sb, series, si, color, options, svgWidth, svgHeight, plotWidth, plotHeight, clipId, tooltipLayer);
+                            AppendStackedBarSeries(sb, series, si, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         else
-                            AppendBarSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer, xAxisTitleY, fillPaint);
+                            AppendBarSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer, fillPaint);
                         break;
                     case ChartType.Scatter:
                         AppendScatterSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, step, clipId, tooltipLayer);
                         break;
                     case ChartType.Area:
                         if (options.Stacking != Stacking.None)
-                            AppendStackedAreaSeries(sb, series, si, color, options, svgWidth, svgHeight, plotWidth, plotHeight, step, clipId, tooltipLayer);
+                            AppendStackedAreaSeries(sb, series, si, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, step, clipId, tooltipLayer);
                         else
                             AppendAreaSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, step, clipId, tooltipLayer, fillPaint);
                         break;
@@ -131,16 +117,16 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         AppendDataRingSeries(sb, series, options, svgWidth, svgHeight, plotWidth, plotHeight, tooltipLayer);
                         break;
                     case ChartType.Bubble:
-                        AppendBubbleSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, clipId, tooltipLayer);
+                        AppendBubbleSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.Heatmap:
                         AppendHeatmapSeries(sb, series, options, svgWidth, svgHeight, plotWidth, plotHeight, clipId);
                         break;
                     case ChartType.ColumnRange:
-                        AppendColumnRangeSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, clipId, tooltipLayer);
+                        AppendColumnRangeSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.AreaRange:
-                        AppendAreaRangeSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, clipId, tooltipLayer);
+                        AppendAreaRangeSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.Funnel:
                         AppendFunnelSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, tooltipLayer);
@@ -211,7 +197,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     return;
             }
 
-            bool yLog = IsLog(series.YAxisIndex == 1 ? options.YAxis2 : options.YAxis);
+            bool yLog = IsLog(AxisOf(options, series));
             foreach (var tl in series.TargetLines)
             {
                 double lineY = PaddingTop + plotHeight - Frac(tl.Value, yMin, yMax, yLog) * plotHeight;

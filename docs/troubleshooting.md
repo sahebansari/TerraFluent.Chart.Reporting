@@ -66,7 +66,7 @@ Labels are placed automatically to avoid other labels, line series and markers. 
 - **Use tooltips.** Turn labels off and rely on tooltips in Animated/Interactive modes.
 
 ### Left Y-axis numbers don't match the bars
-Fixed in 2.1.0. Earlier versions sized the left axis from all series, including series on the secondary axis and the individual values of stacked series, so its tick labels could disagree with the bars. Upgrade to 2.1.0 or later.
+Fixed in 2.1.0 and 2.1.1. Version 2.0.0 sized the left axis from all series, including series on the secondary axis and the individual values of stacked series, so its tick labels could disagree with the bars. Version 2.1.0 still had the same kind of mismatch for bubble and waterfall charts, stacks with negative values, and some inverted or logarithmic axes. Upgrade to 2.1.1 or later.
 
 ---
 
@@ -104,7 +104,7 @@ Number formatting follows the chart culture. Set it explicitly:
 .Culture("de-DE")   // 1.234,56
 ```
 
-Coordinates in the SVG geometry always use invariant formatting; only displayed tick/label text is localized.
+This applies to every number drawn on the chart: axis ticks, data labels, tooltips and the data table. Before 2.1.1 it only reached the axis ticks. Coordinates in the SVG geometry always use invariant formatting.
 
 ---
 

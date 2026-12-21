@@ -46,7 +46,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (frac > 0.001)
             {
                 bool animated = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-                string pdur   = F(options.Animation.Duration.TotalSeconds) + "s";
+                string pdur   = Ratio(options.Animation.Duration.TotalSeconds) + "s";
                 string pease  = SmilEasing(options.Animation.Easing);
 
                 if (animated)
@@ -57,8 +57,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     //   dashoffset=0    → dash covers first frac of path  (arc fully visible)
                     sb.AppendLine($"  <path d=\"{trackPath}\" fill=\"none\" stroke=\"{Escape(c)}\"");
                     sb.AppendLine($"        stroke-width=\"{F(ringW)}\" stroke-linecap=\"butt\"");
-                    sb.AppendLine($"        pathLength=\"1\" stroke-dasharray=\"{F(frac)} 2\" stroke-dashoffset=\"{F(frac)}\">");
-                    sb.AppendLine($"    <animate attributeName=\"stroke-dashoffset\" from=\"{F(frac)}\" to=\"0\"");
+                    sb.AppendLine($"        pathLength=\"1\" stroke-dasharray=\"{Ratio(frac)} 2\" stroke-dashoffset=\"{Ratio(frac)}\">");
+                    sb.AppendLine($"    <animate attributeName=\"stroke-dashoffset\" from=\"{Ratio(frac)}\" to=\"0\"");
                     sb.AppendLine($"             dur=\"{pdur}\" fill=\"freeze\"{pease}/>");
                     sb.AppendLine($"  </path>");
                 }
@@ -66,7 +66,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 {
                     sb.AppendLine($"  <path d=\"{trackPath}\" fill=\"none\" stroke=\"{Escape(c)}\"");
                     sb.AppendLine($"        stroke-width=\"{F(ringW)}\" stroke-linecap=\"butt\"");
-                    sb.AppendLine($"        pathLength=\"1\" stroke-dasharray=\"{F(frac)} 2\"/>");
+                    sb.AppendLine($"        pathLength=\"1\" stroke-dasharray=\"{Ratio(frac)} 2\"/>");
                 }
             }
 
@@ -76,13 +76,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double gOff = Math.Max(7.0, ringW * 0.55);
             if (value > gMax)
                 AppendOffScaleMarker(sb, cx + midR + 4 + gOff, cy, 1, 0, gOff, Escape(c),
-                    Escape($"Above maximum ({FormatTick(gMax)})"));
+                    Escape($"Above maximum ({FormatTick(gMax, options.DisplayCulture)})"));
             else if (value < gMin)
                 AppendOffScaleMarker(sb, cx - midR - 4 - gOff, cy, -1, 0, gOff, Escape(c),
-                    Escape($"Below minimum ({FormatTick(gMin)})"));
+                    Escape($"Below minimum ({FormatTick(gMin, options.DisplayCulture)})"));
 
             // ── Center labels ────────────────────────────────────────────────────────────
-            string label = FormatTick(value);
+            string label = FormatTick(value, options.DisplayCulture);
             sb.AppendLine($"  <text x=\"{F(cx)}\" y=\"{F(cy + 8)}\" text-anchor=\"middle\" " +
                 $"font-size=\"22\" font-weight=\"bold\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(label)}</text>");
 
@@ -91,9 +91,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     $"class=\"axis-label\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(series.Name)}</text>");
 
             sb.AppendLine($"  <text x=\"{F(cx - midR - 6)}\" y=\"{F(cy + 14)}\" text-anchor=\"end\" " +
-                $"class=\"axis-label\" fill=\"{Escape(options.Theme.TextColor)}\">{FormatTick(gMin)}</text>");
+                $"class=\"axis-label\" fill=\"{Escape(options.Theme.TextColor)}\">{FormatTick(gMin, options.DisplayCulture)}</text>");
             sb.AppendLine($"  <text x=\"{F(cx + midR + 6)}\" y=\"{F(cy + 14)}\" text-anchor=\"start\" " +
-                $"class=\"axis-label\" fill=\"{Escape(options.Theme.TextColor)}\">{FormatTick(gMax)}</text>");
+                $"class=\"axis-label\" fill=\"{Escape(options.Theme.TextColor)}\">{FormatTick(gMax, options.DisplayCulture)}</text>");
 
             // ── Hover tooltip ────────────────────────────────────────────────────────────
             // Use a transparent rectangle covering the arc area as the hit target.
@@ -102,14 +102,14 @@ namespace TerraFluent.Chart.Reporting.Rendering
             {
                 double hitX = cx - radius;
                 double hitY = cy - radius;
-                tooltipLayer.AppendLine($"  <g class=\"data-point\">");
+                BeginDataPoint(tooltipLayer, options, 0, value, series.Name, string.Empty, c, cx, cy - radius);
                 tooltipLayer.AppendLine($"    <rect x=\"{F(hitX)}\" y=\"{F(hitY)}\" width=\"{F(radius * 2)}\" height=\"{F(radius)}\" fill=\"transparent\" stroke=\"none\"/>");
                 // Violet highlight arc — same shape as value arc, slightly wider, fades in on hover
                 if (frac > 0.001)
                     tooltipLayer.AppendLine($"    <path d=\"{trackPath}\" fill=\"none\" stroke=\"{ApplyAlpha(options.Theme.AccentColor, 0.55)}\"" +
                         $" stroke-width=\"{F(ringW + 5)}\" stroke-linecap=\"butt\"" +
-                        $" pathLength=\"1\" stroke-dasharray=\"{F(frac)} 2\" class=\"gauge-highlight\"/>");
-                AppendTooltip(tooltipLayer, cx, cy - radius, series.Name, value, svgWidth, svgHeight, options.Tooltip, c);
+                        $" pathLength=\"1\" stroke-dasharray=\"{Ratio(frac)} 2\" class=\"gauge-highlight\"/>");
+                AppendTooltip(tooltipLayer, cx, cy - radius, series.Name, value, svgWidth, svgHeight, options, c);
                 tooltipLayer.AppendLine($"  </g>");
             }
         }
@@ -139,7 +139,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double circ   = 2.0 * Math.PI * midR;   // actual circumference
 
             bool   animated = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string pdur     = F(options.Animation.Duration.TotalSeconds) + "s";
+            string pdur     = Ratio(options.Animation.Duration.TotalSeconds) + "s";
             string pease    = SmilEasing(options.Animation.Easing);
 
             string c          = series.Color ?? options.Theme.Colors[0];
@@ -181,17 +181,17 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double rTopY = cy - radius - 4;
             if (value > gMax)
                 AppendOffScaleMarker(sb, cx + rOff, rTopY, 1, 0, rOff, Escape(c),
-                    Escape($"Above maximum ({FormatTick(gMax)})"));
+                    Escape($"Above maximum ({FormatTick(gMax, options.DisplayCulture)})"));
             else if (value < gMin)
                 AppendOffScaleMarker(sb, cx - rOff, rTopY, -1, 0, rOff, Escape(c),
-                    Escape($"Below minimum ({FormatTick(gMin)})"));
+                    Escape($"Below minimum ({FormatTick(gMin, options.DisplayCulture)})"));
 
             // ── Centre label ───────────────────────────────────────────────────────────────
             var    dc           = series.DonutCenter;
             string valueText   = !string.IsNullOrEmpty(dc.CustomText) ? dc.CustomText
                                   : (Math.Abs(gMax - 100) < double.Epsilon && Math.Abs(gMin) < double.Epsilon)
-                                    ? $"{FormatTick(value)}%"   // 0–100 scale → show %
-                                    : FormatTick(value);
+                                    ? $"{FormatTick(value, options.DisplayCulture)}%"   // 0–100 scale → show %
+                                    : FormatTick(value, options.DisplayCulture);
             string centreTitle = dc.CenterTitle ?? series.Name;
             string valueColor  = Escape(dc.TextColor      ?? options.Theme.TextColor);
             string titleColor  = Escape(dc.TitleTextColor ?? options.Theme.TextColor);
@@ -224,7 +224,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // ── Hover: transparent hit circle + violet glow arc ───────────────────────────────
             if (options.RenderMode != SvgMode.Static)
             {
-                tooltipLayer.AppendLine($"  <g class=\"data-point\">");
+                BeginDataPoint(tooltipLayer, options, 0, value, series.Name, string.Empty, c, cx, cy - radius - 10);
                 tooltipLayer.AppendLine($"    <circle cx=\"{F(cx)}\" cy=\"{F(cy)}\" r=\"{F(radius)}\" fill=\"transparent\" stroke=\"none\"/>");
                 if (frac > 0.001)
                 {
@@ -234,7 +234,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     tooltipLayer.AppendLine($"            stroke-dasharray=\"{F(circ)} {F(circ)}\" stroke-dashoffset=\"{F(targetOffset)}\"");
                     tooltipLayer.AppendLine($"            transform=\"rotate(-90 {F(cx)} {F(cy)})\" class=\"gauge-highlight\"/>");
                 }
-                AppendTooltip(tooltipLayer, cx, cy - radius - 10, series.Name, value, svgWidth, svgHeight, options.Tooltip, c);
+                AppendTooltip(tooltipLayer, cx, cy - radius - 10, series.Name, value, svgWidth, svgHeight, options, c);
                 tooltipLayer.AppendLine($"  </g>");
             }
         }
@@ -277,21 +277,102 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
         // ------------------------------------------------------------------ Sprint 3 new series renderers (Sprint 2)
 
+        /// <summary>
+        /// Draws everything around horizontal bars: grid, value ticks, category labels, titles and
+        /// reference lines. It is part of the axis pass, not of a series, so it is drawn once, sits
+        /// behind every bar, and stays visible when a series is toggled off in the legend.
+        /// </summary>
+        private static void AppendBarAxes(StringBuilder sb, ChartOptions options, int svgHeight,
+            int plotWidth, int plotHeight, int xAxisTitleY, CultureInfo? culture)
+        {
+            string textColor = Escape(options.Theme.TextColor);
+            int plotRight = PaddingLeft + plotWidth, plotBottom = PaddingTop + plotHeight;
+
+            // ---- Value axes: primary along the bottom, secondary (tick labels only) along the top
+            for (int axisIndex = 0; axisIndex <= 1; axisIndex++)
+            {
+                if (!options.Series.Exists(s => s.Visible && s.Type == ChartType.Bar && AxisIndexOf(options, s) == axisIndex))
+                    continue;
+                bool primary = axisIndex == 0;
+                var axis = primary ? options.YAxis : options.YAxis2!;
+                bool log = IsLog(axis);
+                var (min, max)   = ResolveAxisBounds(options, axisIndex);
+                var (start, end) = ResolveAxisScale(options, axisIndex);
+                double X(double v) => PaddingLeft + Frac(v, start, end, log) * plotWidth;
+
+                if (axis.Visible)
+                {
+                    string gridColor = Escape(axis.GridLineColor ?? options.Theme.GridLineColor);
+                    string gridOp    = options.Theme.ModernStyle ? " stroke-opacity=\"0.45\"" : string.Empty;
+                    int    labelY    = primary ? plotBottom + 16 : PaddingTop - 6;
+                    foreach (double tick in AxisTicks(axis, min, max))
+                    {
+                        double x = X(tick);
+                        if (x < PaddingLeft - 1 || x > plotRight + 1) continue;
+                        if (primary && axis.GridLineVisible)
+                            sb.AppendLine($"  <line aria-hidden=\"true\" class=\"grid-line\" stroke=\"{gridColor}\"{gridOp} x1=\"{F(x)}\" y1=\"{PaddingTop}\" x2=\"{F(x)}\" y2=\"{plotBottom}\"/>");
+                        sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(x)}\" y=\"{labelY}\" text-anchor=\"middle\" fill=\"{textColor}\">{Escape(FormatAxisTick(tick, ValueTickFormat(options, axis), culture))}</text>");
+                    }
+                    int lineY = primary ? plotBottom : PaddingTop;
+                    sb.AppendLine($"  <line class=\"axis-line\" x1=\"{PaddingLeft}\" y1=\"{lineY}\" x2=\"{plotRight}\" y2=\"{lineY}\"/>");
+
+                    // When a bottom legend is present, xAxisTitleY places the title between the tick
+                    // labels and the legend so the two never overlap.
+                    if (!string.IsNullOrEmpty(axis.Title))
+                    {
+                        int titleY = !primary ? PaddingTop - 20 : xAxisTitleY >= 0 ? xAxisTitleY : svgHeight - CanvasPadding;
+                        sb.AppendLine($"  <text class=\"axis-title\" x=\"{PaddingLeft + plotWidth / 2}\" y=\"{titleY}\" text-anchor=\"middle\" fill=\"{textColor}\">{Escape(axis.Title)}</text>");
+                    }
+                }
+
+                // Plot bands and lines run vertically because the value axis is horizontal.
+                foreach (var band in axis.PlotBands)
+                {
+                    double x1 = Math.Max(PaddingLeft, Math.Min(X(band.From), X(band.To)));
+                    double x2 = Math.Min(plotRight,   Math.Max(X(band.From), X(band.To)));
+                    if (x2 <= x1) continue;
+                    sb.AppendLine($"  <rect x=\"{F(x1)}\" y=\"{PaddingTop}\" width=\"{F(x2 - x1)}\" height=\"{plotHeight}\" fill=\"{Escape(band.Color)}\"/>");
+                    if (!string.IsNullOrEmpty(band.Label))
+                        sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(x2 - 4)}\" y=\"{PaddingTop + 12}\" text-anchor=\"end\" fill=\"{textColor}\">{Escape(band.Label)}</text>");
+                }
+                foreach (var pl in axis.PlotLines)
+                {
+                    double x = X(pl.Value);
+                    if (x < PaddingLeft - 1 || x > plotRight + 1) continue;
+                    sb.AppendLine($"  <line x1=\"{F(x)}\" y1=\"{PaddingTop}\" x2=\"{F(x)}\" y2=\"{plotBottom}\" stroke=\"{Escape(pl.Color)}\" stroke-width=\"{pl.Width}\"{BuildDashAttr(pl.DashStyle)}/>");
+                    if (!string.IsNullOrEmpty(pl.Label))
+                        sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(x + 4)}\" y=\"{PaddingTop + 12}\" text-anchor=\"start\" fill=\"{Escape(pl.Color)}\">{Escape(pl.Label)}</text>");
+                }
+            }
+
+            // ---- Category axis: down the left side
+            if (!options.XAxis.Visible) return;
+            sb.AppendLine($"  <line class=\"axis-line\" x1=\"{PaddingLeft}\" y1=\"{PaddingTop}\" x2=\"{PaddingLeft}\" y2=\"{plotBottom}\"/>");
+            var cats = options.XAxis.Categories;
+            for (int i = 0; i < cats?.Count; i++)
+            {
+                double y = PaddingTop + (i + 0.5) * plotHeight / cats.Count + 4;
+                sb.AppendLine($"  <text class=\"axis-label\" x=\"{PaddingLeft - 8}\" y=\"{F(y)}\" text-anchor=\"end\" fill=\"{textColor}\">{Escape(cats[i])}</text>");
+            }
+            if (!string.IsNullOrEmpty(options.XAxis.Title))
+                sb.AppendLine($"  <text class=\"axis-title\" transform=\"rotate(-90)\" x=\"{-(PaddingTop + plotHeight / 2)}\" y=\"{CanvasPadding}\" text-anchor=\"middle\" fill=\"{textColor}\">{Escape(options.XAxis.Title)}</text>");
+        }
+
         private static void AppendBarSeries(StringBuilder sb, Series series, string color,
             ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
-            double yMin, double yMax, string clipId, StringBuilder tooltipLayer, int xAxisTitleY = -1,
+            double yMin, double yMax, string clipId, StringBuilder tooltipLayer,
             string? fillPaint = null)
         {
             int n = series.Data.Count;
             if (n == 0) return;
 
             string barFill = fillPaint ?? Escape(color);
-            string barOp   = fillPaint != null ? F(series.Fill?.Opacity ?? 1.0) : "0.85";
+            string barOp   = fillPaint != null ? Ratio(series.Fill?.Opacity ?? 1.0) : "0.85";
 
             // Count Bar series for side-by-side grouping
             int barCount = 0, barIdx = 0;
             foreach (var s in options.Series)
-                if (s.Type == ChartType.Bar) { if (s == series) barIdx = barCount; barCount++; }
+                if (s.Type == ChartType.Bar && s.Visible) { if (s == series) barIdx = barCount; barCount++; }
 
             bool hasCats  = options.XAxis.Categories?.Count > 0;
             int catCount  = hasCats ? options.XAxis.Categories!.Count : n;
@@ -310,84 +391,23 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // Modern soft-shadow elevation (opt-in).
             string barShadow = options.Theme.ModernStyle ? $" filter=\"url(#{clipId}-shadow)\"" : string.Empty;
 
-            double range = Math.Abs(yMax - yMin) < double.Epsilon ? 1 : yMax - yMin;
-            // X pixel position where value == 0 (the origin line for the bars)
-            double x0 = PaddingLeft + (0 - yMin) / range * plotWidth;
-            x0 = Math.Max(PaddingLeft, Math.Min(x0, PaddingLeft + plotWidth));
+            bool log = IsLog(AxisOf(options, series));
+            double baseFrac = BaselineFrac(yMin, yMax, log);
+            double x0 = PaddingLeft + baseFrac * plotWidth;   // the line the bars grow from
 
             bool   bAnim  = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string bDur   = bAnim ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string bDur   = bAnim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string bEase  = bAnim ? SmilEasing(options.Animation.Easing) : string.Empty;
-
-            // Vertical value grid lines + bottom labels for bar value axis
-            string barGc = options.YAxis.GridLineColor ?? options.Theme.GridLineColor;
-            double barTickStep = NiceStep(range / 5);
-            for (double tick = Math.Floor(yMin / barTickStep) * barTickStep;
-                 tick <= yMax + barTickStep * 0.5; tick += barTickStep)
-            {
-                double xTick = PaddingLeft + (tick - yMin) / range * plotWidth;
-                if (xTick < PaddingLeft - 1 || xTick > PaddingLeft + plotWidth + 1) continue;
-                if (options.YAxis.GridLineVisible)
-                    sb.AppendLine($"  <line class=\"grid-line\" stroke=\"{Escape(barGc)}\"{(options.Theme.ModernStyle ? " stroke-opacity=\"0.45\"" : string.Empty)} x1=\"{F(xTick)}\" y1=\"{PaddingTop}\" x2=\"{F(xTick)}\" y2=\"{PaddingTop + plotHeight}\"/>");
-                sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(xTick)}\" y=\"{PaddingTop + plotHeight + 16}\" text-anchor=\"middle\" fill=\"{Escape(options.Theme.TextColor)}\">{FormatAxisTick(tick, options.YAxis.LabelFormat)}</text>");
-            }
-
-            // Axis border lines
-            sb.AppendLine($"  <line class=\"axis-line\" x1=\"{PaddingLeft}\" y1=\"{PaddingTop}\" x2=\"{PaddingLeft}\" y2=\"{PaddingTop + plotHeight}\"/>");
-            sb.AppendLine($"  <line class=\"axis-line\" x1=\"{PaddingLeft}\" y1=\"{PaddingTop + plotHeight}\" x2=\"{PaddingLeft + plotWidth}\" y2=\"{PaddingTop + plotHeight}\"/>");
-
-            // Category labels on the left
-            if (hasCats)
-                for (int i = 0; i < catCount && i < options.XAxis.Categories!.Count; i++)
-                {
-                    double ly = PaddingTop + groupH * i + groupH / 2.0 + 4;
-                    sb.AppendLine($"  <text class=\"axis-label\" x=\"{PaddingLeft - 8}\" y=\"{F(ly)}\" text-anchor=\"end\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(options.XAxis.Categories[i])}</text>");
-                }
-
-            // Y-axis title (value axis) — shown at the bottom centre like an X-axis title.
-            // When a bottom legend is present, xAxisTitleY places it between the tick labels
-            // and the legend so the two never overlap.
-            if (!string.IsNullOrEmpty(options.YAxis.Title))
-            {
-                int barTitleY = xAxisTitleY >= 0 ? xAxisTitleY : svgHeight - CanvasPadding;
-                sb.AppendLine($"  <text class=\"axis-title\" x=\"{PaddingLeft + plotWidth / 2}\" y=\"{barTitleY}\" text-anchor=\"middle\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(options.YAxis.Title)}</text>");
-            }
-
-            // X-axis title (category axis) — shown rotated on the far left like a Y-axis title
-            if (!string.IsNullOrEmpty(options.XAxis.Title))
-                sb.AppendLine($"  <text class=\"axis-title\" transform=\"rotate(-90)\" x=\"{-(PaddingTop + plotHeight / 2)}\" y=\"{CanvasPadding}\" text-anchor=\"middle\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(options.XAxis.Title)}</text>");
-
-            // PlotBands on YAxis (vertical bands — value axis is horizontal for bar charts)
-            foreach (var band in options.YAxis.PlotBands)
-            {
-                double bx1 = PaddingLeft + (band.From - yMin) / range * plotWidth;
-                double bx2 = PaddingLeft + (band.To   - yMin) / range * plotWidth;
-                bx1 = Math.Max(PaddingLeft, Math.Min(bx1, PaddingLeft + plotWidth));
-                bx2 = Math.Max(PaddingLeft, Math.Min(bx2, PaddingLeft + plotWidth));
-                if (bx2 > bx1)
-                {
-                    sb.AppendLine($"  <rect x=\"{F(bx1)}\" y=\"{PaddingTop}\" width=\"{F(bx2 - bx1)}\" height=\"{plotHeight}\" fill=\"{Escape(band.Color)}\"/>");
-                    if (!string.IsNullOrEmpty(band.Label))
-                        sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(bx2 - 4)}\" y=\"{PaddingTop + 12}\" text-anchor=\"end\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(band.Label)}</text>");
-                }
-            }
-            // PlotLines on YAxis (vertical reference lines for horizontal bar charts)
-            foreach (var pl in options.YAxis.PlotLines)
-            {
-                double lx = PaddingLeft + (pl.Value - yMin) / range * plotWidth;
-                if (lx < PaddingLeft - 1 || lx > PaddingLeft + plotWidth + 1) continue;
-                sb.AppendLine($"  <line x1=\"{F(lx)}\" y1=\"{PaddingTop}\" x2=\"{F(lx)}\" y2=\"{PaddingTop + plotHeight}\" stroke=\"{Escape(pl.Color)}\" stroke-width=\"{pl.Width}\"{BuildDashAttr(pl.DashStyle)}/>");
-                if (!string.IsNullOrEmpty(pl.Label))
-                    sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(lx + 4)}\" y=\"{PaddingTop + 12}\" text-anchor=\"start\" fill=\"{Escape(pl.Color)}\">{Escape(pl.Label)}</text>");
-            }
 
             // Bars
             for (int i = 0; i < n; i++)
             {
                 if (series.Data[i] is null) continue;
                 double v    = series.Data[i]!.Value;
-                double barW = Math.Abs((v - yMin) / range * plotWidth - (0 - yMin) / range * plotWidth);
-                double barX = v >= 0 ? x0 : x0 - barW;
+                double endX = PaddingLeft + BarFrac(v, yMin, yMax, log) * plotWidth;
+                bool growsRight = endX == x0 ? yMax >= yMin : endX > x0;
+                double barW = Math.Abs(endX - x0);
+                double barX = Math.Min(x0, endX);
                 double barY = PaddingTop + groupH * i + barPad + barH * barIdx;
 
                 // ColorByPoint: each bar gets its own colour (with its own sheen gradient).
@@ -400,18 +420,29 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 }
 
                 sb.AppendLine($"  <g>");
-                // Only the free end of the bar is rounded: right for positive, left for negative.
+                // Only the free end of the bar is rounded.
                 AppendBarShape(sb, "    ", clipId, barX, barY, barW, barH,
-                    v >= 0 ? BarEnd.Right : BarEnd.Left,
+                    growsRight ? BarEnd.Right : BarEnd.Left,
                     thisBarFill, barOp, barShadow, series, options,
                     bAnim, x0, barY, 0, barH, bDur, bEase);
                 sb.AppendLine($"  </g>");
+
+                if (series.DataLabel.Enabled)
+                {
+                    // Label the visible end: a bar longer than the axis is cut off at the plot edge.
+                    double visibleEnd = Math.Max(PaddingLeft, Math.Min(endX, PaddingLeft + plotWidth));
+                    AppendBarEndDataLabel(sb, visibleEnd, growsRight, Math.Abs(visibleEnd - x0),
+                        barY + barH / 2 + series.DataLabel.VerticalOffset.GetValueOrDefault(),
+                        FormatDataLabel(v, series.DataLabel.FormatString, options.DisplayCulture),
+                        series.DataLabel.TextColor ?? options.Theme.TextColor, series.DataLabel.BackgroundColor, series.DataLabel.TextFontSize);
+                }
+
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    tooltipLayer.AppendLine($"  <g class=\"data-point\">");
+                    BeginDataPoint(tooltipLayer, options, i, v, series.Name, CategoryLabel(options, i), pointColor, barX + barW / 2, barY + barH / 2);
                     AppendHoverBandH(tooltipLayer, options, PaddingTop + groupH * i + groupH / 2.0, groupH, plotWidth);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(barX)}\" y=\"{F(barY)}\" width=\"{F(barW)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, barX + barW / 2, barY + barH / 2, series.Name, v, svgWidth, svgHeight, options.Tooltip, pointColor);
+                    AppendTooltip(tooltipLayer, barX + barW / 2, barY + barH / 2, series.Name, v, svgWidth, svgHeight, options, pointColor);
                     tooltipLayer.AppendLine($"  </g>");
                 }
             }

@@ -12,45 +12,37 @@ namespace TerraFluent.Chart.Reporting.Rendering
     {
         private static void AppendBubbleSeries(StringBuilder sb, Series series, string color,
             ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
-            string clipId, StringBuilder tooltipLayer)
+            double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             var pts = series.BubbleData;
             if (pts.Count == 0) return;
 
-            // Compute X and Y ranges
-            double xMin = options.XAxis.Min ?? double.MaxValue;
-            double xMax = options.XAxis.Max ?? double.MinValue;
-            double yMin = options.YAxis.Min ?? double.MaxValue;
-            double yMax = options.YAxis.Max ?? double.MinValue;
+            bool yLog = IsLog(AxisOf(options, series));
+            var (xMin, xMax) = ResolveNumericXBounds(options);
+
+            // Bubble sizes are comparable across series, so they share one Z maximum.
             double zMax = 0;
-            foreach (var p in pts)
-            {
-                if (options.XAxis.Min == null && p.X < xMin) xMin = p.X;
-                if (options.XAxis.Max == null && p.X > xMax) xMax = p.X;
-                if (options.YAxis.Min == null && p.Y < yMin) yMin = p.Y;
-                if (options.YAxis.Max == null && p.Y > yMax) yMax = p.Y;
-                if (p.Z > zMax) zMax = p.Z;
-            }
-            if (xMin == double.MaxValue) xMin = 0; if (xMax == double.MinValue) xMax = 1;
-            if (yMin == double.MaxValue) yMin = 0; if (yMax == double.MinValue) yMax = 1;
-            if (Math.Abs(xMax - xMin) < double.Epsilon) xMax = xMin + 1;
-            if (Math.Abs(yMax - yMin) < double.Epsilon) yMax = yMin + 1;
+            foreach (var s in options.Series)
+                if (s.Visible && s.Type == ChartType.Bubble)
+                    foreach (var p in s.BubbleData)
+                        if (p.Z > zMax) zMax = p.Z;
             if (zMax <= 0) zMax = 1;
 
             double maxBubbleR = Math.Min(plotWidth, plotHeight) * 0.08;
             double minBubbleR = 4;
 
             bool   bAnim = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string bDur  = bAnim ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string bDur  = bAnim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string bEase = bAnim ? SmilEasing(options.Animation.Easing) : string.Empty;
 
             string scStroke  = !string.IsNullOrEmpty(series.BorderColor) ? Escape(series.BorderColor!) : Escape(options.ResolvedBackgroundColor);
             string scStrokeW = series.BorderWidth > 0 ? series.BorderWidth.ToString(CultureInfo.InvariantCulture) : "1.5";
 
-            foreach (var p in pts)
+            for (int i = 0; i < pts.Count; i++)
             {
+                var p = pts[i];
                 double px = PaddingLeft + (p.X - xMin) / (xMax - xMin) * plotWidth;
-                double py = PaddingTop  + plotHeight - (p.Y - yMin) / (yMax - yMin) * plotHeight;
+                double py = PaddingTop  + plotHeight - Frac(p.Y, yMin, yMax, yLog) * plotHeight;
                 // Area-proportional sizing: bubble AREA ∝ Z (radius ∝ √Z), the perceptually
                 // correct encoding. Scaling radius linearly with Z would make area ∝ Z²,
                 // exaggerating larger values. Negative Z is clamped to the minimum radius.
@@ -69,14 +61,15 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 }
 
                 if (series.DataLabel.Enabled)
-                    AppendDataLabel(sb, px, py + 4, FormatDataLabel(p.Z, series.DataLabel.FormatString),
+                    AppendDataLabel(sb, px, py + 4, FormatDataLabel(p.Z, series.DataLabel.FormatString, options.DisplayCulture),
                         series.DataLabel.TextColor ?? options.Theme.TextColor, series.DataLabel.BackgroundColor, series.DataLabel.TextFontSize);
 
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    tooltipLayer.AppendLine($"  <g class=\"data-point\">");
+                    // A bubble has no category; its X position plays that part.
+                    BeginDataPoint(tooltipLayer, options, i, p.Z, series.Name, FormatExactTick(p.X, options.DisplayCulture), color, px, py - r - 8);
                     tooltipLayer.AppendLine($"    <circle cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"{F(r + 4)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, px, py - r - 8, series.Name, p.Z, svgWidth, svgHeight, options.Tooltip,
+                    AppendTooltip(tooltipLayer, px, py - r - 8, series.Name, p.Z, svgWidth, svgHeight, options,
                         color, PaddingTop, PaddingTop + plotHeight);
                     tooltipLayer.AppendLine($"  </g>");
                 }
@@ -154,7 +147,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 if (series.DataLabel.Enabled)
                 {
-                    string labelText = FormatDataLabel(cell.Value, series.DataLabel.FormatString);
+                    string labelText = FormatDataLabel(cell.Value, series.DataLabel.FormatString, options.DisplayCulture);
                     AppendDataLabel(sb, cx + cellW / 2, cy + cellH / 2 + 4, labelText,
                         series.DataLabel.TextColor ?? options.Theme.TextColor, null, series.DataLabel.TextFontSize);
                 }
@@ -197,23 +190,23 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // Min / mid / max tick labels below the bar.
             double mid = (valMin + valMax) / 2.0;
             double lblY = barY + barH + 12.0;
-            sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(barX)}\" y=\"{F(lblY)}\" text-anchor=\"middle\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(FormatTick(valMin))}</text>");
-            sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(barX + barW / 2)}\" y=\"{F(lblY)}\" text-anchor=\"middle\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(FormatTick(mid))}</text>");
-            sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(barX + barW)}\" y=\"{F(lblY)}\" text-anchor=\"middle\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(FormatTick(valMax))}</text>");
+            sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(barX)}\" y=\"{F(lblY)}\" text-anchor=\"middle\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(FormatTick(valMin, options.DisplayCulture))}</text>");
+            sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(barX + barW / 2)}\" y=\"{F(lblY)}\" text-anchor=\"middle\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(FormatTick(mid, options.DisplayCulture))}</text>");
+            sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(barX + barW)}\" y=\"{F(lblY)}\" text-anchor=\"middle\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(FormatTick(valMax, options.DisplayCulture))}</text>");
         }
 
         // ------------------------------------------------------------------ ColumnRange
 
         private static void AppendColumnRangeSeries(StringBuilder sb, Series series, string color,
             ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
-            string clipId, StringBuilder tooltipLayer)
+            double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             var pts = series.RangeData;
             if (pts.Count == 0) return;
             int n = pts.Count;
 
-            bool yLog = IsLog(options.YAxis);
-            var (yMin, yMax) = ResolvePrimaryYBounds(options);
+            bool yLog = IsLog(AxisOf(options, series));
+            double axisLo = Math.Min(yMin, yMax), axisHi = Math.Max(yMin, yMax);
 
             bool hasCats = options.XAxis.Categories?.Count > 0;
             int catCount = hasCats ? options.XAxis.Categories!.Count : n;
@@ -222,23 +215,25 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double barW   = groupW - barPad * 2;
 
             bool   anim  = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string dur   = anim ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string dur   = anim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string ease  = anim ? SmilEasing(options.Animation.Easing) : string.Empty;
 
             for (int i = 0; i < n; i++)
             {
                 var p  = pts[i];
+                if (!IsDrawable(p)) continue;
                 // Normalise range order so an inverted point (Low > High) is treated as the
                 // same range rather than rendering a misleading 1%-tall sliver.
                 double rawLo = Math.Min(p.Low, p.High);
                 double rawHi = Math.Max(p.Low, p.High);
-                double lo = Math.Max(rawLo, yMin);
-                double hi = Math.Min(rawHi, yMax);
-                if (hi <= lo) hi = lo + (yMax - yMin) * 0.01; // degenerate (Low == High) → min visibility
+                double lo = Math.Max(rawLo, axisLo);
+                double hi = Math.Min(rawHi, axisHi);
+                if (hi <= lo) hi = lo + (axisHi - axisLo) * 0.01; // degenerate (Low == High) → min visibility
 
-                double yTop  = PaddingTop + plotHeight - Frac(hi, yMin, yMax, yLog) * plotHeight;
-                double yBot  = PaddingTop + plotHeight - Frac(lo, yMin, yMax, yLog) * plotHeight;
-                double barH  = yBot - yTop;
+                double yHi   = PaddingTop + plotHeight - Frac(hi, yMin, yMax, yLog) * plotHeight;
+                double yLo   = PaddingTop + plotHeight - Frac(lo, yMin, yMax, yLog) * plotHeight;
+                double yTop  = Math.Min(yHi, yLo);
+                double barH  = Math.Abs(yLo - yHi);
                 double x     = PaddingLeft + groupW * i + barPad;
 
                 // Plain group — tooltip hit-area lives in tooltipLayer only
@@ -259,21 +254,19 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 if (series.DataLabel.Enabled)
                 {
-                    string txt = FormatDataLabel(rawHi, series.DataLabel.FormatString);
+                    string txt = FormatDataLabel(rawHi, series.DataLabel.FormatString, options.DisplayCulture);
                     AppendDataLabel(sb, x + barW / 2, yTop - 4 + series.DataLabel.VerticalOffset.GetValueOrDefault(), txt,
                         series.DataLabel.TextColor ?? options.Theme.TextColor, series.DataLabel.BackgroundColor, series.DataLabel.TextFontSize);
                 }
 
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    tooltipLayer.AppendLine($"  <g class=\"data-point\">");
+                    string range = TooltipRange(rawLo, rawHi, options);
+                    BeginDataPoint(tooltipLayer, options, i, rawHi, series.Name, CategoryLabel(options, i), color, x + barW / 2, yTop - 10, range);
                     AppendHoverBandV(tooltipLayer, options, PaddingLeft + groupW * i + groupW / 2.0, groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(x)}\" y=\"{F(yTop)}\" width=\"{F(barW)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    // Tooltip shows Low–High range
-                    string rangeLabel = $"{series.Name}: {FormatTick(rawLo)}\u2013{FormatTick(rawHi)}";
-                    double mid = (rawLo + rawHi) / 2;
-                    AppendTooltip(tooltipLayer, x + barW / 2, yTop - 10, rangeLabel, mid, svgWidth, svgHeight, options.Tooltip,
-                        color, PaddingTop, PaddingTop + plotHeight);
+                    AppendTooltip(tooltipLayer, x + barW / 2, yTop - 10, series.Name, rawHi, svgWidth, svgHeight, options,
+                        color, PaddingTop, PaddingTop + plotHeight, range);
                     tooltipLayer.AppendLine($"  </g>");
                 }
             }
@@ -283,14 +276,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
         private static void AppendAreaRangeSeries(StringBuilder sb, Series series, string color,
             ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
-            string clipId, StringBuilder tooltipLayer)
+            double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             var pts = series.RangeData;
             if (pts.Count == 0) return;
             int n = pts.Count;
 
-            bool yLog = IsLog(options.YAxis);
-            var (yMin, yMax) = ResolvePrimaryYBounds(options);
+            bool yLog = IsLog(AxisOf(options, series));
 
             bool hasCats  = options.XAxis.Categories?.Count > 0;
             int catCount  = hasCats ? options.XAxis.Categories!.Count : n;
@@ -298,16 +290,17 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double xOff   = hasCats ? (double)plotWidth / catCount / 2.0 : 0;
             if (hasCats) step = (double)plotWidth / catCount;
 
-            var highPts = new List<(double x, double y)>();
+            var highPts = new List<(double x, double y, int index)>();
             var lowPts  = new List<(double x, double y)>();
 
             for (int i = 0; i < n; i++)
             {
                 var p  = pts[i];
+                if (!IsDrawable(p)) continue;
                 double px = PaddingLeft + xOff + i * step;
                 double pyHi = PaddingTop + plotHeight - Frac(p.High, yMin, yMax, yLog) * plotHeight;
                 double pyLo = PaddingTop + plotHeight - Frac(p.Low,  yMin, yMax, yLog) * plotHeight;
-                highPts.Add((px, pyHi));
+                highPts.Add((px, pyHi, i));
                 lowPts.Add((px, pyLo));
             }
             if (highPts.Count == 0) return;
@@ -329,14 +322,14 @@ namespace TerraFluent.Chart.Reporting.Rendering
             for (int i = 1; i < lowPts.Count; i++) lowPath.Append($" L{F(lowPts[i].x)},{F(lowPts[i].y)}");
 
             bool   anim  = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string dur   = anim ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string dur   = anim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string ease  = anim ? SmilEasing(options.Animation.Easing) : string.Empty;
             double fillOp = series.FillOpacity ?? 0.3;
 
             if (anim)
             {
                 sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{fill}\" fill=\"{Escape(color)}\" fill-opacity=\"0\" stroke=\"none\">");
-                sb.AppendLine($"    <animate attributeName=\"fill-opacity\" from=\"0\" to=\"{F(fillOp)}\" dur=\"{dur}\" fill=\"freeze\"{ease}/>");
+                sb.AppendLine($"    <animate attributeName=\"fill-opacity\" from=\"0\" to=\"{Ratio(fillOp)}\" dur=\"{dur}\" fill=\"freeze\"{ease}/>");
                 sb.AppendLine($"  </path>");
                 sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{highPath}\" fill=\"none\" stroke=\"{Escape(color)}\" stroke-width=\"{series.LineWidth}\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"1\">");
                 sb.AppendLine($"    <animate attributeName=\"stroke-dashoffset\" from=\"1\" to=\"0\" dur=\"{dur}\" fill=\"freeze\"{ease}/>");
@@ -347,7 +340,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             }
             else
             {
-                sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{fill}\" fill=\"{Escape(color)}\" fill-opacity=\"{F(fillOp)}\" stroke=\"none\"/>");
+                sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{fill}\" fill=\"{Escape(color)}\" fill-opacity=\"{Ratio(fillOp)}\" stroke=\"none\"/>");
                 sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{highPath}\" fill=\"none\" stroke=\"{Escape(color)}\" stroke-width=\"{series.LineWidth}\"/>");
                 sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{lowPath}\" fill=\"none\" stroke=\"{Escape(color)}\" stroke-width=\"{series.LineWidth}\" stroke-opacity=\"0.5\"/>");
             }
@@ -355,15 +348,14 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // Tooltip hit-points at high boundary
             if (options.RenderMode != SvgMode.Static)
             {
-                for (int i = 0; i < n; i++)
+                foreach (var (hx, hy, i) in highPts)
                 {
                     var p = pts[i];
-                    string rangeLabel = $"{series.Name}: {FormatTick(p.Low)}\u2013{FormatTick(p.High)}";
-                    double mid = (p.Low + p.High) / 2;
-                    tooltipLayer.AppendLine($"  <g class=\"data-point\">");
-                    tooltipLayer.AppendLine($"    <circle cx=\"{F(highPts[i].x)}\" cy=\"{F(highPts[i].y)}\" r=\"8\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, highPts[i].x, highPts[i].y - 14, rangeLabel, mid, svgWidth, svgHeight, options.Tooltip,
-                        color, PaddingTop, PaddingTop + plotHeight);
+                    string range = TooltipRange(p.Low, p.High, options);
+                    BeginDataPoint(tooltipLayer, options, i, p.High, series.Name, CategoryLabel(options, i), color, hx, hy - 14, range);
+                    tooltipLayer.AppendLine($"    <circle cx=\"{F(hx)}\" cy=\"{F(hy)}\" r=\"8\" class=\"hit-area\" stroke=\"none\"/>");
+                    AppendTooltip(tooltipLayer, hx, hy - 14, series.Name, p.High, svgWidth, svgHeight, options,
+                        color, PaddingTop, PaddingTop + plotHeight, range);
                     tooltipLayer.AppendLine($"  </g>");
                 }
             }

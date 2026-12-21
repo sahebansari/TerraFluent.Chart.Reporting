@@ -1,10 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <!-- Each target runs against the library build of the same name. -->
+    <TargetFrameworks>net6.0;net8.0;net10.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <!-- Guards tests of members that the netstandard builds do not have (async rendering, JSON). -->
+    <DefineConstants Condition="!$(LibraryFramework.StartsWith('netstandard'))">$(DefineConstants);LIBRARY_NET6_OR_GREATER</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,7 +26,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\TerraFluent.Chart.Reporting\TerraFluent.Chart.Reporting.csproj" />
+    <!--
+      The netstandard builds (used by .NET Framework, among others) have no test host of their own.
+      Run them on net8.0 with: dotnet test -f net8.0 -p:LibraryFramework=netstandard2.0
+    -->
+    <ProjectReference Include="..\..\src\TerraFluent.Chart.Reporting\TerraFluent.Chart.Reporting.csproj">
+      <SetTargetFramework Condition="'$(LibraryFramework)' != ''">TargetFramework=$(LibraryFramework)</SetTargetFramework>
+    </ProjectReference>
   </ItemGroup>
 
 </Project>

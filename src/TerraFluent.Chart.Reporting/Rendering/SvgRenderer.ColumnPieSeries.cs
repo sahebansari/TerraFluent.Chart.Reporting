@@ -19,7 +19,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (n == 0) return;
 
             string barFill = fillPaint ?? Escape(color);
-            string barOp   = fillPaint != null ? F(series.Fill?.Opacity ?? 1.0) : "0.85";
+            string barOp   = fillPaint != null ? Ratio(series.Fill?.Opacity ?? 1.0) : "0.85";
 
             // Count Column series only for grouping (Bar is horizontal — separate renderer)
             int colSeriesCount = 0;
@@ -27,7 +27,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             for (int k = 0; k < options.Series.Count; k++)
             {
                 var s = options.Series[k];
-                if (s.Type == ChartType.Column)
+                if (s.Type == ChartType.Column && s.Visible)
                 {
                     if (s == series) colSeriesIndex = colSeriesCount;
                     colSeriesCount++;
@@ -40,7 +40,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             int colGroupCount = Math.Max(colSeriesCount, 1);
             double barWidth = Math.Min(groupWidth * 0.8 / colGroupCount, MaxBarThickness);
             double barPadding = (groupWidth - barWidth * colGroupCount) / 2.0;
-            bool yLog = IsLog(series.YAxisIndex == 1 ? options.YAxis2 : options.YAxis);
+            bool yLog = IsLog(AxisOf(options, series));
 
             // Per-bar colours (ColorByPoint) apply when no custom fill or zones override the colour.
             bool byPoint = fillPaint == null && series.Zones.Count == 0 && series.ColorByPoint;
@@ -56,9 +56,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
             {
                 if (series.Data[i] is null) continue;
                 double v = series.Data[i]!.Value;
-                // zeroFrac: fraction of the zero line; 0 for log-axis or when yMin > 0.
-                double vFrac    = Frac(v, yMin, yMax, yLog);
-                double zeroFrac = (!yLog && yMin <= 0.0) ? Frac(0.0, yMin, yMax, false) : 0.0;
+                double vFrac    = BarFrac(v, yMin, yMax, yLog);
+                double zeroFrac = BaselineFrac(yMin, yMax, yLog);
                 double barH = Math.Abs((vFrac - zeroFrac) * plotHeight);
                 double x = PaddingLeft + groupWidth * i + barPadding + barWidth * colSeriesIndex;
                 double y = PaddingTop + plotHeight - Math.Max(vFrac, zeroFrac) * plotHeight;
@@ -86,24 +85,23 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     vFrac >= zeroFrac ? BarEnd.Top : BarEnd.Bottom,
                     thisBarFill, barOp, barShadow, series, options,
                     cAnim, x, baseY, barWidth, 0,
-                    cAnim ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty,
+                    cAnim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty,
                     cAnim ? SmilEasing(options.Animation.Easing) : string.Empty);
 
                 sb.AppendLine($"  </g>");
 
                 if (series.DataLabel.Enabled)
                     AppendColumnTopDataLabel(sb, x + barWidth / 2, y - 4 + series.DataLabel.VerticalOffset.GetValueOrDefault(), y, barH,
-                        FormatDataLabel(v, series.DataLabel.FormatString),
+                        FormatDataLabel(v, series.DataLabel.FormatString, options.DisplayCulture),
                         series.DataLabel.TextColor ?? options.Theme.TextColor, series.DataLabel.BackgroundColor, series.DataLabel.TextFontSize);
 
                 // Tooltip hit-area group goes to overlay so it's always on top
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    string colXLabel = options.XAxis.Categories?.Count > i ? Escape(options.XAxis.Categories[i]) : i.ToString(CultureInfo.InvariantCulture);
-                    tooltipLayer.AppendLine($"  <g class=\"data-point\" data-di=\"{i}\" data-val=\"{Escape(FormatTick(v))}\" data-name=\"{Escape(series.Name)}\" data-color=\"{Escape(pointColor)}\" data-ax=\"{F(x + barWidth / 2)}\" data-ay=\"{F(y - 10)}\" data-xlabel=\"{colXLabel}\">");
+                    BeginDataPoint(tooltipLayer, options, i, v, series.Name, CategoryLabel(options, i), pointColor, x + barWidth / 2, y - 10);
                     AppendHoverBandV(tooltipLayer, options, PaddingLeft + groupWidth * i + groupWidth / 2.0, groupWidth, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(x)}\" y=\"{F(y)}\" width=\"{F(barWidth)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, x + barWidth / 2, y - 10, series.Name, v, svgWidth, svgHeight, options.Tooltip,
+                    AppendTooltip(tooltipLayer, x + barWidth / 2, y - 10, series.Name, v, svgWidth, svgHeight, options,
                         pointColor, PaddingTop, PaddingTop + plotHeight);
                     tooltipLayer.AppendLine($"  </g>");
                 }
@@ -124,7 +122,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double angle  = -Math.PI / 2;
 
             bool   animated = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string pdur     = F(options.Animation.Duration.TotalSeconds) + "s";
+            string pdur     = Ratio(options.Animation.Duration.TotalSeconds) + "s";
             string pease    = SmilEasing(options.Animation.Easing);
 
             double holePercent = Math.Max(0.0, Math.Min(0.99, series.DonutHolePercent));
@@ -171,9 +169,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     double midAngle = angle + slice / 2;
                     double tx = cx + radius * 0.65 * Math.Cos(midAngle);
                     double ty = cy + radius * 0.65 * Math.Sin(midAngle);
-                    tooltipLayer.AppendLine($"  <g class=\"data-point\">");
+                    BeginDataPoint(tooltipLayer, options, i, v, series.Name, label, color, tx, ty);
                     tooltipLayer.AppendLine($"    <path d=\"{piePathD}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, tx, ty, label, v, svgWidth, svgHeight, options.Tooltip, color);
+                    AppendTooltip(tooltipLayer, tx, ty, label, v, svgWidth, svgHeight, options, color);
                     tooltipLayer.AppendLine($"  </g>");
                 }
 
@@ -185,7 +183,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     double midA      = angle + slice / 2;
                     double lx = cx + labelR * Math.Cos(midA);
                     double ly = cy + labelR * Math.Sin(midA) + series.DataLabel.VerticalOffset.GetValueOrDefault();
-                    string labelText = FormatDataLabel(v / total * 100, series.DataLabel.FormatString ?? "{value}%");
+                    string labelText = FormatDataLabel(v / total * 100, series.DataLabel.FormatString ?? "{value}%", options.DisplayCulture);
 
                     bool hasConn = false;
                     double ex = 0, ey = 0, cpx = 0, cpy = 0, enx = 0, eny = 0;
@@ -197,7 +195,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         // horizontal run into the label. cpx/cpy hold the bend point.
                         double dir     = Math.Cos(midA) >= 0 ? 1.0 : -1.0;
                         double fs      = series.DataLabel.TextFontSize ?? 10;
-                        double halfW   = labelText.Length * fs * 0.30;   // approx half the label text width
+                        double halfW   = TextLength(labelText) * fs * 0.30;   // approx half the label text width
                         const double gutter  = 4.0;   // small gap between the leader end and the label text
                         const double bendLen = 5.0;   // length of the horizontal bend at the end
                         enx = lx - dir * (halfW + gutter);
@@ -248,7 +246,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     // Main value: custom text or auto-formatted sum of all slice values
                     string valueText = !string.IsNullOrEmpty(dc.CustomText)
                         ? dc.CustomText!
-                        : FormatTick(total);
+                        : FormatTick(total, options.DisplayCulture);
 
                     // Auto-scale font sizes based on hole radius so text always fits
                     int valueFontSize = dc.ValueFontSize > 0
@@ -299,57 +297,29 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
         private static void AppendStackedAreaSeries(StringBuilder sb, Series series, int si,
             string color, ChartOptions options, int svgWidth, int svgHeight,
-            int plotWidth, int plotHeight, double step, string clipId, StringBuilder tooltipLayer)
+            int plotWidth, int plotHeight, double yMin, double yMax, double step, string clipId, StringBuilder tooltipLayer)
         {
             int n = series.Data.Count;
             if (n == 0) return;
 
-            bool isPercent = options.Stacking == Stacking.Percent;
-
-            var totals = new double[n];
-            if (isPercent)
-                foreach (var s in options.Series)
-                    if (s.Type == ChartType.Area && s.Visible)
-                        for (int i = 0; i < Math.Min(n, s.Data.Count); i++)
-                            if (s.Data[i].HasValue) totals[i] += Math.Abs(s.Data[i]!.Value);
-
-            var posBase = new double[n];
-            var negBase = new double[n];
-            foreach (var s in options.Series)
-            {
-                if (s.Type != ChartType.Area || !s.Visible) continue;
-                if (s == series) break;
-                for (int i = 0; i < Math.Min(n, s.Data.Count); i++)
-                {
-                    if (!s.Data[i].HasValue) continue;
-                    double eff = s.Data[i]!.Value;
-                    if (isPercent && totals[i] > 0) eff = eff / totals[i] * 100;
-                    if (eff >= 0) posBase[i] += eff;
-                    else          negBase[i] += eff;
-                }
-            }
-
-            // Same range the axis ticks use (stack totals, primary-axis series only).
-            var (yMin, yMax) = ResolvePrimaryYBounds(options);
+            bool log = IsLog(AxisOf(options, series));
+            var segments = StackSegments(options, series);
 
             bool hasCats = options.XAxis.Categories?.Count > 0;
             double xOff  = hasCats ? step / 2.0 : 0;
 
-            var upper = new List<(double x, double y, double val)>();
+            var upper = new List<(double x, double y, double val, int index)>();
             var lower = new List<(double x, double y)>();
 
             for (int i = 0; i < n; i++)
             {
-                if (series.Data[i] is null) continue;
-                double v = series.Data[i]!.Value;
-                if (isPercent && totals[i] > 0) v = v / totals[i] * 100;
-                double baseV = v >= 0 ? posBase[i] : negBase[i];
-                double topV  = baseV + v;
+                if (segments[i] is null) continue;
+                var (baseV, v) = segments[i]!.Value;
 
                 double px      = PaddingLeft + xOff + i * step;
-                double upperY  = PaddingTop + plotHeight - (topV  - yMin) / (yMax - yMin) * plotHeight;
-                double lowerY  = PaddingTop + plotHeight - (baseV - yMin) / (yMax - yMin) * plotHeight;
-                upper.Add((px, upperY, v));
+                double upperY  = PaddingTop + plotHeight - BarFrac(baseV + v, yMin, yMax, log) * plotHeight;
+                double lowerY  = PaddingTop + plotHeight - BarFrac(baseV,     yMin, yMax, log) * plotHeight;
+                upper.Add((px, upperY, v, i));
                 lower.Add((px, lowerY));
             }
             if (upper.Count == 0) return;
@@ -367,13 +337,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
             for (int i = 1; i < upper.Count; i++) line.Append($" L{F(upper[i].x)},{F(upper[i].y)}");
 
             bool anim  = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string aDur  = anim ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string aDur  = anim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string aEase = anim ? SmilEasing(options.Animation.Easing) : string.Empty;
 
             if (anim)
             {
                 sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{fill}\" fill=\"{Escape(color)}\" fill-opacity=\"0\" stroke=\"none\">");
-                sb.AppendLine($"    <animate attributeName=\"fill-opacity\" from=\"0\" to=\"0.7\" dur=\"{aDur}\" fill=\"freeze\"{aEase}/>");
+                sb.AppendLine($"    <animate attributeName=\"fill-opacity\" from=\"0\" to=\"{Ratio(series.FillOpacity ?? 0.7)}\" dur=\"{aDur}\" fill=\"freeze\"{aEase}/>");
                 sb.AppendLine($"  </path>");
                 sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{line}\" fill=\"none\" stroke=\"{Escape(color)}\" stroke-width=\"2\" pathLength=\"1\" stroke-dasharray=\"1\" stroke-dashoffset=\"1\">");
                 sb.AppendLine($"    <animate attributeName=\"stroke-dashoffset\" from=\"1\" to=\"0\" dur=\"{aDur}\" fill=\"freeze\"{aEase}/>");
@@ -381,34 +351,30 @@ namespace TerraFluent.Chart.Reporting.Rendering
             }
             else
             {
-                sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{fill}\" fill=\"{Escape(color)}\" fill-opacity=\"{F(series.FillOpacity ?? 0.7)}\" stroke=\"none\"/>");
+                sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{fill}\" fill=\"{Escape(color)}\" fill-opacity=\"{Ratio(series.FillOpacity ?? 0.7)}\" stroke=\"none\"/>");
                 sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{line}\" fill=\"none\" stroke=\"{Escape(color)}\" stroke-width=\"2\"/>");
             }
 
             // Tooltips at upper boundary points
             int areaMarkerR = series.MarkerSize ?? 4;
             double stackedAreaPB = PaddingTop + plotHeight;
-            for (int i = 0; i < upper.Count; i++)
+            foreach (var (px, py, val, i) in upper)
             {
-                var (px, py, val) = upper[i];
-                string xLblA = options.XAxis.Categories?.Count > i ? options.XAxis.Categories[i] : i.ToString(CultureInfo.InvariantCulture);
-                AppendDataPoint(sb, tooltipLayer, options.RenderMode, px, py, color, series.Name, val, svgWidth, svgHeight, options.Tooltip, series.MarkerEnabled, areaMarkerR, options.ResolvedBackgroundColor, PaddingTop, stackedAreaPB, i, xLblA, series.MarkerSymbol);
+                AppendDataPoint(sb, tooltipLayer, px, py, color, series.Name, val, svgWidth, svgHeight, options, series.MarkerEnabled, areaMarkerR, options.ResolvedBackgroundColor, PaddingTop, stackedAreaPB, i, CategoryLabel(options, i), series.MarkerSymbol, rawValue: series.Data[i]);
             }
         }
 
         // ------------------------------------------------------------------ Sprint 5 new series renderers
 
-        private static void AppendWaterfallSeries(StringBuilder sb, Series series, string color,
-            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
-            double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
+        /// <summary>
+        /// Marks which waterfall points are totals (drawn from zero) rather than steps.
+        /// Full spec: used exactly as provided. Empty: the last point is the running total.
+        /// The first point is an absolute starting bar (0→value), never an auto-total — a total at
+        /// index 0 has nothing accumulated yet so it would collapse to zero height and vanish.
+        /// </summary>
+        private static bool[] WaterfallTotalFlags(Series series)
         {
             int n = series.Data.Count;
-            if (n == 0) return;
-
-            // Determine total-bar flags.
-            // Full spec: use exactly as provided. Empty: auto-mark the last point as the running total.
-            // The first point is an absolute starting bar (0→value), never an auto-total — a total at
-            // index 0 has nothing accumulated yet so it would collapse to zero height and vanish.
             bool[] totals = new bool[n];
             if (series.WaterfallTotals.Count >= n)
             {
@@ -424,20 +390,18 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 for (int i = 0; i < series.WaterfallTotals.Count; i++) totals[i] = series.WaterfallTotals[i];
                 totals[n - 1] = true;
             }
+            return totals;
+        }
 
-            // Compute running total per point to determine yMin/yMax if not set
-            double runningMin = 0, runningMax = 0, acc = 0;
-            for (int i = 0; i < n; i++)
-            {
-                if (series.Data[i] is null) continue;
-                double v = series.Data[i]!.Value;
-                if (totals[i]) { runningMax = Math.Max(runningMax, acc); runningMin = Math.Min(runningMin, acc); }
-                else { acc += v; runningMax = Math.Max(runningMax, acc); runningMin = Math.Min(runningMin, acc); }
-            }
-            double effYMin = options.YAxis.Min ?? Math.Min(runningMin, 0);
-            double effYMax = options.YAxis.Max ?? (runningMax > 0 ? runningMax * 1.1 : 1);
-            if (Math.Abs(effYMax - effYMin) < double.Epsilon) effYMax = effYMin + 1;
-            double range = effYMax - effYMin;
+        private static void AppendWaterfallSeries(StringBuilder sb, Series series, string color,
+            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
+            double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
+        {
+            int n = series.Data.Count;
+            if (n == 0) return;
+
+            bool log = IsLog(AxisOf(options, series));
+            bool[] totals = WaterfallTotalFlags(series);
 
             bool hasCats  = options.XAxis.Categories?.Count > 0;
             int catCount  = hasCats ? options.XAxis.Categories!.Count : n;
@@ -449,69 +413,59 @@ namespace TerraFluent.Chart.Reporting.Rendering
             string colorDecr = options.Theme.NegativeColor;
 
             bool   animated = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string dur      = animated ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string dur      = animated ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string aEasing  = animated ? SmilEasing(options.Animation.Easing) : string.Empty;
 
             double cumulative = 0;
-            double prevTopPx  = PaddingTop + plotHeight; // connector tracking
+            double prevEndPx  = PaddingTop + plotHeight; // running total after the previous bar
 
             for (int i = 0; i < n; i++)
             {
                 if (series.Data[i] is null) continue;
                 double v      = series.Data[i]!.Value;
-                double barBot, barTop;
+                // A total spans zero to the running total; a step spans the running total before and after it.
+                double from = totals[i] ? 0 : cumulative;
+                double to   = totals[i] ? cumulative : cumulative + v;
 
-                if (totals[i])
-                {
-                    barBot = Math.Min(0.0, cumulative);
-                    barTop = Math.Max(0.0, cumulative);
-                }
-                else
-                {
-                    barBot = v >= 0 ? cumulative : cumulative + v;
-                    barTop = v >= 0 ? cumulative + v : cumulative;
-                }
+                double x     = PaddingLeft + groupW * i + barPad;
+                double yFrom = PaddingTop + plotHeight - BarFrac(from, yMin, yMax, log) * plotHeight;
+                double yTo   = PaddingTop + plotHeight - BarFrac(to,   yMin, yMax, log) * plotHeight;
+                double bH    = Math.Abs(yTo - yFrom);
+                double yRect = Math.Min(yFrom, yTo);
 
-                double x  = PaddingLeft + groupW * i + barPad;
-                double yT = PaddingTop + plotHeight - (barTop - effYMin) / range * plotHeight;
-                double yB = PaddingTop + plotHeight - (barBot - effYMin) / range * plotHeight;
-                double bH = Math.Abs(yB - yT);
-                double yRect = Math.Min(yT, yB);
+                string barColor = totals[i] ? color : (v >= 0 ? colorIncr : colorDecr);
 
-                string barColor = totals[i] ? Escape(color) :
-                                  (v >= 0 ? colorIncr : colorDecr);
-
-                // Connector line from previous bar top to this bar bottom
+                // Connector line at the running total the previous bar ended on
                 if (i > 0)
                 {
-                    sb.AppendLine($"  <line x1=\"{F(x - barPad)}\" y1=\"{F(prevTopPx)}\" x2=\"{F(x + barW + barPad)}\" y2=\"{F(prevTopPx)}\" stroke=\"{Escape(options.Theme.GridLineColor)}\" stroke-width=\"1\" stroke-dasharray=\"2,2\"/>");
+                    sb.AppendLine($"  <line x1=\"{F(x - barPad)}\" y1=\"{F(prevEndPx)}\" x2=\"{F(x + barW + barPad)}\" y2=\"{F(prevEndPx)}\" stroke=\"{Escape(options.Theme.GridLineColor)}\" stroke-width=\"1\" stroke-dasharray=\"2,2\"/>");
                 }
 
                 sb.AppendLine($"  <g>");
                 if (animated)
                 {
                     double baseYPx = PaddingTop + plotHeight;
-                    sb.AppendLine($"    <rect clip-path=\"url(#{clipId})\" x=\"{F(x)}\" y=\"{F(baseYPx)}\" width=\"{F(barW)}\" height=\"0\" fill=\"{barColor}\" fill-opacity=\"0.85\"{BuildRectBorderAttr(series, options)}>");
+                    sb.AppendLine($"    <rect clip-path=\"url(#{clipId})\" x=\"{F(x)}\" y=\"{F(baseYPx)}\" width=\"{F(barW)}\" height=\"0\" fill=\"{Escape(barColor)}\" fill-opacity=\"0.85\"{BuildRectBorderAttr(series, options)}>");
                     sb.AppendLine($"      <animate attributeName=\"height\" from=\"0\" to=\"{F(bH)}\" dur=\"{dur}\" fill=\"freeze\"{aEasing}/>");
                     sb.AppendLine($"      <animate attributeName=\"y\" from=\"{F(baseYPx)}\" to=\"{F(yRect)}\" dur=\"{dur}\" fill=\"freeze\"{aEasing}/>");
                     sb.AppendLine($"    </rect>");
                 }
                 else
                 {
-                    sb.AppendLine($"    <rect clip-path=\"url(#{clipId})\" x=\"{F(x)}\" y=\"{F(yRect)}\" width=\"{F(barW)}\" height=\"{F(bH)}\" fill=\"{barColor}\" fill-opacity=\"0.85\"{BuildRectBorderAttr(series, options)}/>");
+                    sb.AppendLine($"    <rect clip-path=\"url(#{clipId})\" x=\"{F(x)}\" y=\"{F(yRect)}\" width=\"{F(barW)}\" height=\"{F(bH)}\" fill=\"{Escape(barColor)}\" fill-opacity=\"0.85\"{BuildRectBorderAttr(series, options)}/>");
                 }
                 sb.AppendLine($"  </g>");
 
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    tooltipLayer.AppendLine($"  <g class=\"data-point\">");
+                    BeginDataPoint(tooltipLayer, options, i, v, series.Name, CategoryLabel(options, i), barColor, x + barW / 2, yRect - 8);
                     AppendHoverBandV(tooltipLayer, options, PaddingLeft + groupW * i + groupW / 2.0, groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(x)}\" y=\"{F(yRect)}\" width=\"{F(barW)}\" height=\"{F(bH)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, x + barW / 2, yRect - 8, series.Name, v, svgWidth, svgHeight, options.Tooltip, color);
+                    AppendTooltip(tooltipLayer, x + barW / 2, yRect - 8, series.Name, v, svgWidth, svgHeight, options, barColor);
                     tooltipLayer.AppendLine($"  </g>");
                 }
 
-                prevTopPx = yRect + (v >= 0 || totals[i] ? 0 : bH);
+                prevEndPx = yTo;
                 if (!totals[i]) cumulative += v;
             }
         }
