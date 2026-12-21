@@ -28,8 +28,15 @@ namespace TerraFluent.Chart.Reporting.Rendering
             int svgWidth, int svgHeight, int plotWidth, int plotHeight, int xAxisTitleY = -1,
             System.Globalization.CultureInfo? displayCulture = null, string? svgId = null)
         {
-            // Horizontal bar charts and Gantt charts handle their own axis rendering
-            if (options.Series.Exists(s => (s.Type == ChartType.Bar || s.Type == ChartType.Gantt) && s.Visible)) return;
+            // Gantt charts handle their own axis rendering
+            if (options.Series.Exists(s => s.Type == ChartType.Gantt && s.Visible)) return;
+
+            // Horizontal bars swap the axes: values run along the bottom, categories down the side
+            if (options.Series.Exists(s => s.Type == ChartType.Bar && s.Visible))
+            {
+                AppendBarAxes(sb, options, svgHeight, plotWidth, plotHeight, xAxisTitleY, displayCulture);
+                return;
+            }
 
             // Chart types that have no axes — skip entirely when ALL visible series are axis-free
             if (AllVisibleSeriesAxisFree(options)) return;
@@ -38,32 +45,12 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (options.YAxis.Visible)
             {
                 bool yLog = IsLog(options.YAxis);
-                var (yMinRaw, yMaxRaw) = ResolvePrimaryYBounds(options);
-                // Swap pixel-mapping bounds when inverted; tick generation always uses raw (ascending) range.
-                bool yInv  = options.YAxis.Inverted;
-                double yMinP = yInv ? yMaxRaw : yMinRaw;
-                double yMaxP = yInv ? yMinRaw : yMaxRaw;
-                // Auto-apply "%" suffix on the Y-axis when using Percent stacking and no explicit format.
-                string? yTickFmt = options.YAxis.LabelFormat
-                    ?? (options.Stacking == Stacking.Percent ? "{value}%" : null);
+                // Tick generation uses the ascending range; pixel mapping uses the drawing direction.
+                var (yMinRaw, yMaxRaw) = ResolveAxisBounds(options);
+                var (yMinP, yMaxP)     = ResolveAxisScale(options);
+                string? yTickFmt = ValueTickFormat(options, options.YAxis);
 
-                // Build the ordered list of tick values (log decades or linear nice-steps).
-                var yTicks = new List<double>();
-                if (yLog)
-                {
-                    yTicks = GenerateLogTicks(yMinRaw, yMaxRaw);
-                }
-                else
-                {
-                    double tickStep = options.YAxis.TickInterval.HasValue && options.YAxis.TickInterval.Value > 0
-                        ? options.YAxis.TickInterval.Value
-                        : NiceStep((yMaxRaw - yMinRaw) / 5);
-                    double firstTick = Math.Floor(yMinRaw / tickStep) * tickStep;
-                    for (double tick = firstTick; tick <= yMaxRaw + tickStep * 0.5; tick += tickStep)
-                        yTicks.Add(tick);
-                }
-
-                foreach (double tick in yTicks)
+                foreach (double tick in AxisTicks(options.YAxis, yMinRaw, yMaxRaw))
                 {
                     double y = PaddingTop + plotHeight - Frac(tick, yMinP, yMaxP, yLog) * plotHeight;
                     if (y < PaddingTop - 1 || y > PaddingTop + plotHeight + 1) continue;
@@ -172,16 +159,11 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 }
                 else if (options.XAxis.TickInterval.HasValue && options.XAxis.TickInterval.Value > 0)
                 {
-                    double xTickStep = options.XAxis.TickInterval.Value;
                     // Numeric X-axis ticks driven by XAxisTickInterval
-                    double xMin = options.XAxis.Min ?? 0;
-                    double xMax = options.XAxis.Max ?? xTickStep * 10;
-                    if (Math.Abs(xMax - xMin) < double.Epsilon) xMax = xMin + xTickStep;
-
-                    double firstXTick = Math.Floor(xMin / xTickStep) * xTickStep;
+                    var (xMin, xMax) = ResolveNumericXBounds(options);
                     double tickY = PaddingTop + plotHeight;
 
-                    for (double tick = firstXTick; tick <= xMax + xTickStep * 0.5; tick += xTickStep)
+                    foreach (double tick in LinearTicks(xMin, xMax, options.XAxis.TickInterval))
                     {
                         double x = PaddingLeft + (tick - xMin) / (xMax - xMin) * plotWidth;
                         if (x < PaddingLeft - 1 || x > PaddingLeft + plotWidth + 1) continue;
@@ -209,17 +191,11 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (options.YAxis.Visible && options.YAxis.PlotBands.Count > 0)
             {
                 bool yLogPB = IsLog(options.YAxis);
-                var (yMinPBRaw, yMaxPBRaw) = ResolvePrimaryYBounds(options);
-                bool yInvPB = options.YAxis.Inverted;
-                double yMinPB = yInvPB ? yMaxPBRaw : yMinPBRaw;
-                double yMaxPB = yInvPB ? yMinPBRaw : yMaxPBRaw;
+                var (yMinPB, yMaxPB) = ResolveAxisScale(options);
 
                 foreach (var band in options.YAxis.PlotBands)
                 {
-                    double bandTop = PaddingTop + plotHeight - Frac(band.To,   yMinPB, yMaxPB, yLogPB) * plotHeight;
-                    double bandBot = PaddingTop + plotHeight - Frac(band.From, yMinPB, yMaxPB, yLogPB) * plotHeight;
-                    bandTop = Math.Max(PaddingTop, bandTop);
-                    bandBot = Math.Min(PaddingTop + plotHeight, bandBot);
+                    var (bandTop, bandBot) = BandPixels(band, yMinPB, yMaxPB, yLogPB, plotHeight);
                     double bandH = bandBot - bandTop;
                     if (bandH <= 0) continue;
 
@@ -233,10 +209,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (options.YAxis.Visible && options.YAxis.PlotLines.Count > 0)
             {
                 bool yLogPL = IsLog(options.YAxis);
-                var (yMinPLRaw, yMaxPLRaw) = ResolvePrimaryYBounds(options);
-                bool yInvPL = options.YAxis.Inverted;
-                double yMinPL = yInvPL ? yMaxPLRaw : yMinPLRaw;
-                double yMaxPL = yInvPL ? yMinPLRaw : yMaxPLRaw;
+                var (yMinPL, yMaxPL) = ResolveAxisScale(options);
 
                 foreach (var pl in options.YAxis.PlotLines)
                 {
@@ -255,8 +228,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             {
                 var cats = options.XAxis.Categories;
                 bool hasCatBands = cats != null && cats.Count > 0;
-                double xRange = Math.Abs(options.XAxis.Max.GetValueOrDefault(1) - options.XAxis.Min.GetValueOrDefault(0));
-                if (xRange < double.Epsilon) xRange = 1;
+                var (xMin, xMax) = ResolveNumericXBounds(options);
 
                 foreach (var band in options.XAxis.PlotBands)
                 {
@@ -270,8 +242,6 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     }
                     else
                     {
-                        double xMin = options.XAxis.Min ?? 0;
-                        double xMax = options.XAxis.Max ?? xRange;
                         bx1 = PaddingLeft + (band.From - xMin) / (xMax - xMin) * plotWidth;
                         bx2 = PaddingLeft + (band.To   - xMin) / (xMax - xMin) * plotWidth;
                     }
@@ -290,6 +260,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             {
                 var cats = options.XAxis.Categories;
                 bool hasCatLines = cats != null && cats.Count > 0;
+                var (xMin, xMax) = ResolveNumericXBounds(options);
 
                 foreach (var pl in options.XAxis.PlotLines)
                 {
@@ -301,9 +272,6 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     }
                     else
                     {
-                        double xMin = options.XAxis.Min ?? 0;
-                        double xMax = options.XAxis.Max ?? 1;
-                        if (Math.Abs(xMax - xMin) < double.Epsilon) xMax = xMin + 1;
                         lx = PaddingLeft + (pl.Value - xMin) / (xMax - xMin) * plotWidth;
                     }
                     if (lx < PaddingLeft - 1 || lx > PaddingLeft + plotWidth + 1) continue;
@@ -319,25 +287,14 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (options.YAxis2 != null && options.Series.Exists(s => s.Visible && s.YAxisIndex == 1))
             {
                 var sec = options.YAxis2;
-                var secSeries = options.Series.FindAll(s => s.Visible && s.YAxisIndex == 1);
                 bool y2Log = IsLog(sec);
-                var (y2MinRaw, y2MaxRaw) = ResolveYBounds(sec, secSeries);
-                bool y2Inv = sec.Inverted;
-                double y2Min = y2Inv ? y2MaxRaw : y2MinRaw;
-                double y2Max = y2Inv ? y2MinRaw : y2MaxRaw;
-
-                var secTicks = y2Log
-                    ? GenerateLogTicks(y2MinRaw, y2MaxRaw)
-                    : null;
-                double secStep = NiceStep((y2MaxRaw - y2MinRaw) / 5);
-                double secFirst = Math.Floor(y2MinRaw / secStep) * secStep;
+                var (y2MinRaw, y2MaxRaw) = ResolveAxisBounds(options, 1);
+                var (y2Min, y2Max)       = ResolveAxisScale(options, 1);
 
                 // PlotBands on YAxis2
                 foreach (var band in sec.PlotBands)
                 {
-                    double bt = PaddingTop + plotHeight - Frac(band.To,   y2Min, y2Max, y2Log) * plotHeight;
-                    double bb = PaddingTop + plotHeight - Frac(band.From, y2Min, y2Max, y2Log) * plotHeight;
-                    bt = Math.Max(PaddingTop, bt); bb = Math.Min(PaddingTop + plotHeight, bb);
+                    var (bt, bb) = BandPixels(band, y2Min, y2Max, y2Log, plotHeight);
                     if (bb > bt) sb.AppendLine($"  <rect x=\"{PaddingLeft}\" y=\"{F(bt)}\" width=\"{plotWidth}\" height=\"{F(bb - bt)}\" fill=\"{Escape(band.Color)}\"/>");
                 }
                 // PlotLines on YAxis2
@@ -348,8 +305,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     sb.AppendLine($"  <line x1=\"{PaddingLeft}\" y1=\"{F(ly)}\" x2=\"{PaddingLeft + plotWidth}\" y2=\"{F(ly)}\" stroke=\"{Escape(pl.Color)}\" stroke-width=\"{pl.Width}\"{BuildDashAttr(pl.DashStyle)}/>");
                 }
 
-                var secTickValues = secTicks ?? EnumerateLinearTicks(secFirst, y2MaxRaw, secStep);
-                foreach (double tick in secTickValues)
+                foreach (double tick in AxisTicks(sec, y2MinRaw, y2MaxRaw))
                 {
                     double ty = PaddingTop + plotHeight - Frac(tick, y2Min, y2Max, y2Log) * plotHeight;
                     if (ty < PaddingTop - 1 || ty > PaddingTop + plotHeight + 1) continue;
@@ -370,7 +326,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
             }
         }
 
-        // ------------------------------------------------------------------ series
+        /// <summary>Top and bottom pixel of a horizontal plot band, clipped to the plot, for either axis direction.</summary>
+        private static (double Top, double Bottom) BandPixels(PlotBand band, double start, double end, bool log, int plotHeight)
+        {
+            double a = PaddingTop + plotHeight - Frac(band.From, start, end, log) * plotHeight;
+            double b = PaddingTop + plotHeight - Frac(band.To,   start, end, log) * plotHeight;
+            return (Math.Max(PaddingTop, Math.Min(a, b)), Math.Min(PaddingTop + plotHeight, Math.Max(a, b)));
+        }
 
     }
 }

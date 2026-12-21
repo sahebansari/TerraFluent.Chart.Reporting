@@ -20,7 +20,7 @@ namespace TerraFluent.Chart.Reporting.Models
         /// <summary>Tooltip (hover popup) configuration.</summary>
         public TooltipOptions Tooltip { get; set; } = new TooltipOptions();
 
-        /// <summary>Optional attribution / branding label. Disabled by default.</summary>
+        /// <summary>Attribution / branding label. Shown by default; set <see cref="CreditsOptions.Enabled"/> to <c>false</c> to remove it.</summary>
         public CreditsOptions Credits { get; set; } = new CreditsOptions();
         /// <summary>Collection of data series to render.</summary>
         public List<Series> Series { get; set; } = new List<Series>();
@@ -87,6 +87,9 @@ namespace TerraFluent.Chart.Reporting.Models
         /// (<c>"function(pt, e) { alert(pt.value); }"</c>).
         /// <para>The callback receives a point-data object: <c>{ index, value, name, color, x, y, category }</c>
         /// and the original DOM MouseEvent as the second argument.</para>
+        /// <para><c>value</c> is the exact, unformatted number. Types with several numbers per point pass
+        /// the high value (ColumnRange, AreaRange, ErrorBar, Dumbbell), the close (Candlestick, Ohlc),
+        /// the median (BoxPlot), Z (Bubble) or the duration (Gantt).</para>
         /// </summary>
         public string? PointClickHandler { get; set; }
 
@@ -114,7 +117,10 @@ namespace TerraFluent.Chart.Reporting.Models
         /// </summary>
         public List<string> ExportMenuFormats { get; set; } = new List<string> { "SVG", "PNG", "JPEG", "PDF" };
 
-        /// <summary>Optional data table appended below the chart showing raw series values per category.</summary>
+        /// <summary>
+        /// Optional data table appended below the chart with the exact value per category of every visible
+        /// Line, Spline, Area, Column, Bar and Scatter series. Lists at most 30 rows and says so when there are more.
+        /// </summary>
         public DataTableOptions DataTable { get; set; } = new DataTableOptions();
 
         // ------------------------------------------------------------------ accessibility / localization
@@ -139,8 +145,8 @@ namespace TerraFluent.Chart.Reporting.Models
         public string? SyncGroup { get; set; }
 
         /// <summary>
-        /// Culture used for axis tick-label number formatting. <c>null</c> = <see cref="System.Globalization.CultureInfo.InvariantCulture"/>.
-        /// Affects decimal separators and group separators in displayed numbers.
+        /// Culture used for every number drawn on the chart: axis ticks, data labels, tooltips, the data
+        /// table and the generated description. <c>null</c> = <see cref="System.Globalization.CultureInfo.InvariantCulture"/>.
         /// Also sets the SVG <c>lang</c> attribute.
         /// </summary>
         public System.Globalization.CultureInfo? DisplayCulture { get; set; }
@@ -204,6 +210,7 @@ namespace TerraFluent.Chart.Reporting.Models
             c.Legend.BorderWidth     = this.Legend.BorderWidth;
             c.Legend.BorderRadius    = this.Legend.BorderRadius;
             c.Legend.BackgroundColor = this.Legend.BackgroundColor;
+            c.Legend.MaxLegendRows   = this.Legend.MaxLegendRows;
 
             // Animation
             c.Animation.Enabled  = this.Animation.Enabled;
@@ -288,14 +295,18 @@ namespace TerraFluent.Chart.Reporting.Models
                 cs.BubbleData.AddRange(s.BubbleData);
                 cs.HeatmapData.AddRange(s.HeatmapData);
                 cs.HeatmapRowLabels.AddRange(s.HeatmapRowLabels);
-                cs.ParliamentData.AddRange(s.ParliamentData);
+                foreach (var g in s.ParliamentData)
+                    cs.ParliamentData.Add(new ParliamentGroup(g.Name, g.Color, g.Seats));
                 cs.ParliamentCenter = s.ParliamentCenter.Clone();
                 cs.AutoInsight      = s.AutoInsight?.Clone();
                 cs.DataLabel   = s.DataLabel.Clone();
                 cs.DonutCenter = s.DonutCenter.Clone();
-                cs.GanttData.AddRange(s.GanttData);
-                cs.SankeyNodes.AddRange(s.SankeyNodes);
-                cs.SankeyLinks.AddRange(s.SankeyLinks);
+                foreach (var t in s.GanttData)
+                    cs.GanttData.Add(new GanttTask { Name = t.Name, Start = t.Start, End = t.End, Color = t.Color, Label = t.Label });
+                foreach (var node in s.SankeyNodes)
+                    cs.SankeyNodes.Add(new SankeyNode { Name = node.Name, Color = node.Color });
+                foreach (var link in s.SankeyLinks)
+                    cs.SankeyLinks.Add(new SankeyLink { From = link.From, To = link.To, Value = link.Value, Color = link.Color });
                 cs.DrilldownChart = s.DrilldownChart?.Clone();
                 foreach (var kvp in s.DrilldownCharts)
                     cs.DrilldownCharts[kvp.Key] = kvp.Value.Clone();
@@ -308,7 +319,8 @@ namespace TerraFluent.Chart.Reporting.Models
         private static void CopyAxis(Axis src, Axis dst)
         {
             dst.Title          = src.Title;
-            dst.Type           = src.Type;            dst.Min            = src.Min;
+            dst.Type           = src.Type;
+            dst.Min            = src.Min;
             dst.Max            = src.Max;
             dst.Visible        = src.Visible;
             dst.GridLineVisible = src.GridLineVisible;

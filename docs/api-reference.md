@@ -163,6 +163,18 @@ The label is **shown by default** and links to `https://terrafluent.dev`. Its **
 | `ShowExportMenu(params string[] formats)` | Adds a multi-format export menu (`"SVG"`, `"PNG"`, `"JPEG"`, `"PDF"`). Omit for all four. |
 | `OnPointClick(string handler)` | Registers a JavaScript click handler for data points. |
 
+The handler receives `({ index, value, name, color, x, y, category }, mouseEvent)`. `value` is the exact, unformatted number, whatever the tooltip shows. For types with several numbers per point it is:
+
+| Series type | `value` |
+|---|---|
+| ColumnRange, AreaRange, ErrorBar, Dumbbell | High value |
+| Candlestick, OHLC | Close |
+| BoxPlot | Median |
+| Bubble | Z (the size) |
+| Gantt | Duration (`End - Start`) |
+
+Heatmap, Stream, Sankey and Parliament do not raise clicks.
+
 ### Labels, annotations & advanced layout
 
 | Method | Description |
@@ -171,7 +183,7 @@ The label is **shown by default** and links to `https://terrafluent.dev`. Its **
 | `Annotations(Action<AnnotationBuilder> configure)` | Adds free-form labels/lines/rects/circles. See [AnnotationBuilder](#annotationbuilder). |
 | `RangeSelector(Action<RangeSelectorOptions> configure)` | Adds the interactive navigator strip (Interactive mode). |
 | `SyncGroup(string groupId)` | Joins a synchronised-tooltip group shared by charts on the same page. |
-| `ShowDataTable(int rowHeight = 20, int fontSize = 10)` | Appends a data table of raw values beneath the chart. |
+| `ShowDataTable(int rowHeight = 20, int fontSize = 10)` | Appends a data table of exact values beneath the chart. Covers Line, Spline, Area, Column, Bar and Scatter series, uses each series' `DataLabel` format if it has one, and lists at most 30 rows (a note says how many there are in total). |
 | `ApplyTemplate(IChartTemplate template)` | Applies a preset template, overwriting only the settings it touches. |
 
 ### Accessibility & localization
@@ -180,7 +192,7 @@ The label is **shown by default** and links to `https://terrafluent.dev`. Its **
 |---|---|
 | `AriaLabel(string label)` | Overrides the accessible name (SVG `<title>` / `aria-label`). |
 | `AriaDescription(string description)` | Overrides the accessible description (SVG `<desc>`). |
-| `Culture(CultureInfo culture)` | Sets the culture for number formatting and the SVG `lang`. |
+| `Culture(CultureInfo culture)` | Sets the culture for every number drawn on the chart (ticks, data labels, tooltips, data table) and the SVG `lang`. |
 | `Culture(string cultureName)` | Sets the culture by name, e.g. `"de-DE"`. |
 | `RightToLeft(bool rtl = true)` | Enables RTL text direction. |
 

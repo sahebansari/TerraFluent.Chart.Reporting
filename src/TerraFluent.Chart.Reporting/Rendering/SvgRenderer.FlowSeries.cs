@@ -17,7 +17,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             var pts = series.RangeData;
             if (pts.Count == 0) return;
             int n = pts.Count;
-            bool yLog = IsLog(options.YAxis);
+            bool yLog = IsLog(AxisOf(options, series));
 
             bool hasCats = options.XAxis.Categories?.Count > 0;
             int catCount = hasCats ? options.XAxis.Categories!.Count : n;
@@ -26,6 +26,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
             for (int i = 0; i < n; i++)
             {
+                if (!IsDrawable(pts[i])) continue;
                 double cx   = PaddingLeft + (i + 0.5) * step;
                 double ptLo = Math.Min(pts[i].Low, pts[i].High);
                 double ptHi = Math.Max(pts[i].Low, pts[i].High);
@@ -42,7 +43,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 if (series.DataLabel.Enabled)
                 {
-                    string txt = FormatDataLabel(ptHi, series.DataLabel.FormatString);
+                    string txt = FormatDataLabel(ptHi, series.DataLabel.FormatString, options.DisplayCulture);
                     AppendDataLabel(sb, cx, yHi - dotR - 4 + series.DataLabel.VerticalOffset.GetValueOrDefault(),
                         txt, series.DataLabel.TextColor ?? options.Theme.TextColor,
                         series.DataLabel.BackgroundColor, series.DataLabel.TextFontSize);
@@ -51,12 +52,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 if (options.RenderMode != SvgMode.Static)
                 {
                     double hitH = Math.Max(Math.Abs(yLo - yHi) + dotR * 2, dotR * 4);
-                    tooltipLayer.AppendLine("  <g class=\"data-point\">");
+                    string range = TooltipRange(ptLo, ptHi, options);
+                    BeginDataPoint(tooltipLayer, options, i, ptHi, series.Name, CategoryLabel(options, i), color, cx, yHi - dotR - 10, range);
                     AppendHoverBandV(tooltipLayer, options, cx, step, plotHeight);
-                    tooltipLayer.AppendLine($"  <rect x=\"{F(cx - step / 2)}\" y=\"{F(yHi - dotR)}\" width=\"{F(step)}\" height=\"{F(hitH)}\" class=\"hit-area\" stroke=\"none\"/>");
+                    tooltipLayer.AppendLine($"  <rect x=\"{F(cx - step / 2)}\" y=\"{F(Math.Min(yHi, yLo) - dotR)}\" width=\"{F(step)}\" height=\"{F(hitH)}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, cx, yHi - dotR - 10,
-                        $"{series.Name}: {FormatTick(ptLo)}\u2013{FormatTick(ptHi)}", ptHi, svgWidth, svgHeight,
-                        options.Tooltip, color, PaddingTop, PaddingTop + plotHeight);
+                        series.Name, ptHi, svgWidth, svgHeight,
+                        options, color, PaddingTop, PaddingTop + plotHeight, range);
                     tooltipLayer.AppendLine("  </g>");
                 }
             }
@@ -170,7 +172,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 double v  = xMin + (xMax - xMin) * t / xTicks;
                 double xPx = PaddingLeft + (v - xMin) / (xMax - xMin) * plotWidth;
                 sb.AppendLine($"  <line aria-hidden=\"true\" class=\"grid-line\" stroke=\"{gl}\" x1=\"{F(xPx)}\" y1=\"{F(PaddingTop)}\" x2=\"{F(xPx)}\" y2=\"{F(PaddingTop + plotHeight)}\"/>");
-                sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(xPx)}\" y=\"{F(PaddingTop + plotHeight + 16)}\" text-anchor=\"middle\" fill=\"{tc}\">{FormatTick(v)}</text>");
+                sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(xPx)}\" y=\"{F(PaddingTop + plotHeight + 16)}\" text-anchor=\"middle\" fill=\"{tc}\">{FormatTick(v, options.DisplayCulture)}</text>");
             }
             sb.AppendLine($"  <line class=\"axis-line\" x1=\"{PaddingLeft}\" y1=\"{F(PaddingTop + plotHeight)}\" x2=\"{PaddingLeft + plotWidth}\" y2=\"{F(PaddingTop + plotHeight)}\"/>");
             sb.AppendLine($"  <line class=\"axis-line\" x1=\"{PaddingLeft}\" y1=\"{F(PaddingTop)}\" x2=\"{PaddingLeft}\" y2=\"{F(PaddingTop + plotHeight)}\"/>");
@@ -191,13 +193,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    tooltipLayer.AppendLine("  <g class=\"data-point\">");
+                    string span = TooltipRange(task.Start, task.End, options);
+                    BeginDataPoint(tooltipLayer, options, i, task.End - task.Start, series.Name, task.Name, barClr, barX + barW / 2, barY - 8, span);
                     AppendHoverBandH(tooltipLayer, options, PaddingTop + i * rowH + rowH / 2.0, rowH, plotWidth);
                     tooltipLayer.AppendLine($"  <rect x=\"{F(barX)}\" y=\"{F(barY)}\" width=\"{F(barW)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, barX + barW / 2, barY - 8,
-                        $"{task.Name}: {FormatTick(task.Start)}\u2013{FormatTick(task.End)}",
-                        task.End - task.Start, svgWidth, svgHeight,
-                        options.Tooltip, barClr, PaddingTop, PaddingTop + plotHeight);
+                        task.Name, task.End - task.Start, svgWidth, svgHeight,
+                        options, barClr, PaddingTop, PaddingTop + plotHeight, span);
                     tooltipLayer.AppendLine("  </g>");
                 }
             }

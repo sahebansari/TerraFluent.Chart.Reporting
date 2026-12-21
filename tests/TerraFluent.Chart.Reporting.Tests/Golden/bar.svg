@@ -1,0 +1,99 @@
+<svg id="pc-0" xmlns="http://www.w3.org/2000/svg" width="560" height="340" viewBox="0 0 560 340" role="img" aria-labelledby="pc-0-title" aria-describedby="pc-0-desc">
+  <title id="pc-0-title">bar</title>
+  <desc id="pc-0-desc">bar — Series: North, South. Categories: Jan to Jun. Values range from 28 to 80.</desc>
+  <style>
+    #pc-0 text           { font-family: Inter, 'Segoe UI', Arial, sans-serif; }
+    #pc-0 .chart-title   { font: bold 16px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .chart-subtitle{ font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .axis-label    { font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .axis-title    { font: 13px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .legend-label  { font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .data-label    { font: bold 11px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; pointer-events: none; }
+    #pc-0 .axis-line     { stroke: #CCD6EB; stroke-width: 1; }
+    #pc-0 .grid-line     { stroke-width: 1; fill: none; }
+  </style>
+  <rect aria-hidden="true" width="560" height="340" rx="12" ry="12" fill="#FFFFFF"/>
+  <text x="280" y="42" text-anchor="middle" class="chart-title" fill="#333333">bar</text>
+  <clipPath id="pc-0-clip"><rect x="76" y="92" width="452" height="152"/></clipPath>
+  <filter id="pc-0-clip-shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.22"/>
+  </filter>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76.0" y1="92" x2="76.0" y2="244"/>
+  <text class="axis-label" x="76.0" y="260" text-anchor="middle" fill="#333333">0</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="189.0" y1="92" x2="189.0" y2="244"/>
+  <text class="axis-label" x="189.0" y="260" text-anchor="middle" fill="#333333">20</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="302.0" y1="92" x2="302.0" y2="244"/>
+  <text class="axis-label" x="302.0" y="260" text-anchor="middle" fill="#333333">40</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="415.0" y1="92" x2="415.0" y2="244"/>
+  <text class="axis-label" x="415.0" y="260" text-anchor="middle" fill="#333333">60</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="528.0" y1="92" x2="528.0" y2="244"/>
+  <text class="axis-label" x="528.0" y="260" text-anchor="middle" fill="#333333">80</text>
+  <line class="axis-line" x1="76" y1="244" x2="528" y2="244"/>
+  <line class="axis-line" x1="76" y1="92" x2="76" y2="244"/>
+  <text class="axis-label" x="68" y="108.7" text-anchor="end" fill="#333333">Jan</text>
+  <text class="axis-label" x="68" y="134.0" text-anchor="end" fill="#333333">Feb</text>
+  <text class="axis-label" x="68" y="159.3" text-anchor="end" fill="#333333">Mar</text>
+  <text class="axis-label" x="68" y="184.7" text-anchor="end" fill="#333333">Apr</text>
+  <text class="axis-label" x="68" y="210.0" text-anchor="end" fill="#333333">May</text>
+  <text class="axis-label" x="68" y="235.3" text-anchor="end" fill="#333333">Jun</text>
+  <linearGradient id="pc-0-clip-mbar-0" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#99C5F0"/>
+    <stop offset="1" stop-color="#7CB5EC"/>
+  </linearGradient>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M76.0,94.5 L310.3,94.5 A3.0,3.0 0 0 1 313.3,97.5 L313.3,101.7 A3.0,3.0 0 0 1 310.3,104.7 L76.0,104.7 Z" fill="url(#pc-0-clip-mbar-0)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <text x="325.9" y="103.4" text-anchor="middle" class="data-label" style="fill:#333333">42</text>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M76.0,119.9 L383.8,119.9 A3.0,3.0 0 0 1 386.8,122.9 L386.8,127.0 A3.0,3.0 0 0 1 383.8,130.0 L76.0,130.0 Z" fill="url(#pc-0-clip-mbar-0)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <text x="399.4" y="128.8" text-anchor="middle" class="data-label" style="fill:#333333">55</text>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M76.0,145.2 L287.7,145.2 A3.0,3.0 0 0 1 290.7,148.2 L290.7,152.3 A3.0,3.0 0 0 1 287.7,155.3 L76.0,155.3 Z" fill="url(#pc-0-clip-mbar-0)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <text x="303.3" y="154.1" text-anchor="middle" class="data-label" style="fill:#333333">38</text>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M76.0,170.5 L474.1,170.5 A3.0,3.0 0 0 1 477.1,173.5 L477.1,177.7 A3.0,3.0 0 0 1 474.1,180.7 L76.0,180.7 Z" fill="url(#pc-0-clip-mbar-0)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <text x="489.8" y="179.4" text-anchor="middle" class="data-label" style="fill:#333333">71</text>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M76.0,195.9 L434.6,195.9 A3.0,3.0 0 0 1 437.6,198.9 L437.6,203.0 A3.0,3.0 0 0 1 434.6,206.0 L76.0,206.0 Z" fill="url(#pc-0-clip-mbar-0)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <text x="450.2" y="204.8" text-anchor="middle" class="data-label" style="fill:#333333">64</text>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M76.0,221.2 L525.0,221.2 A3.0,3.0 0 0 1 528.0,224.2 L528.0,228.3 A3.0,3.0 0 0 1 525.0,231.3 L76.0,231.3 Z" fill="url(#pc-0-clip-mbar-0)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <text x="515.4" y="230.1" text-anchor="middle" class="data-label" style="fill:#333333">80</text>
+  <linearGradient id="pc-0-clip-mbar-1" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#F9B780"/>
+    <stop offset="1" stop-color="#F7A35C"/>
+  </linearGradient>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M76.0,104.7 L242.5,104.7 A3.0,3.0 0 0 1 245.5,107.7 L245.5,111.8 A3.0,3.0 0 0 1 242.5,114.8 L76.0,114.8 Z" fill="url(#pc-0-clip-mbar-1)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <text x="258.1" y="113.6" text-anchor="middle" class="data-label" style="fill:#333333">30</text>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M76.0,130.0 L231.2,130.0 A3.0,3.0 0 0 1 234.2,133.0 L234.2,137.1 A3.0,3.0 0 0 1 231.2,140.1 L76.0,140.1 Z" fill="url(#pc-0-clip-mbar-1)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <text x="246.8" y="138.9" text-anchor="middle" class="data-label" style="fill:#333333">28</text>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M76.0,155.3 L327.2,155.3 A3.0,3.0 0 0 1 330.2,158.3 L330.2,162.5 A3.0,3.0 0 0 1 327.2,165.5 L76.0,165.5 Z" fill="url(#pc-0-clip-mbar-1)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <text x="342.9" y="164.2" text-anchor="middle" class="data-label" style="fill:#333333">45</text>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M76.0,180.7 L299.0,180.7 A3.0,3.0 0 0 1 302.0,183.7 L302.0,187.8 A3.0,3.0 0 0 1 299.0,190.8 L76.0,190.8 Z" fill="url(#pc-0-clip-mbar-1)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <text x="314.6" y="189.6" text-anchor="middle" class="data-label" style="fill:#333333">40</text>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M76.0,206.0 L400.7,206.0 A3.0,3.0 0 0 1 403.7,209.0 L403.7,213.1 A3.0,3.0 0 0 1 400.7,216.1 L76.0,216.1 Z" fill="url(#pc-0-clip-mbar-1)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <text x="416.3" y="214.9" text-anchor="middle" class="data-label" style="fill:#333333">58</text>
+  <g>
+    <path clip-path="url(#pc-0-clip)" d="M76.0,231.3 L366.8,231.3 A3.0,3.0 0 0 1 369.8,234.3 L369.8,238.5 A3.0,3.0 0 0 1 366.8,241.5 L76.0,241.5 Z" fill="url(#pc-0-clip-mbar-1)" fill-opacity="0.85" filter="url(#pc-0-clip-shadow)"/>
+  </g>
+  <text x="382.4" y="240.2" text-anchor="middle" class="data-label" style="fill:#333333">52</text>
+  <rect x="236.0" y="282.0" width="12" height="12" rx="2" fill="#7CB5EC"/>
+  <text class="legend-label" x="254.0" y="292.0" fill="#333333">North</text>
+  <rect x="302.0" y="282.0" width="12" height="12" rx="2" fill="#F7A35C"/>
+  <text class="legend-label" x="320.0" y="292.0" fill="#333333">South</text>
+</svg>

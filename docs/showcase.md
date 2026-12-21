@@ -6,7 +6,7 @@ A live visual catalogue of every chart type and feature in TerraFluent.Chart.Rep
 
 For copy-paste code behind each chart type, see **[Chart Types](chart-types.md)**.
 
-_Catalogue of 104 charts · generated 2026-10-10 UTC._
+_Catalogue of 104 charts · generated 2026-12-21 UTC._
 
 | # | Chart | What it demonstrates |
 |---|---|---|

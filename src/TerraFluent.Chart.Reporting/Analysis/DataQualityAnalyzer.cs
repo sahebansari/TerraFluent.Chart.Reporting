@@ -78,6 +78,10 @@ namespace TerraFluent.Chart.Reporting.Analysis
 
         private static void CheckDuplicateCategories(ChartOptions options, List<DataQualityWarning> warnings)
         {
+            // Date labels are formatted from distinct dates and may well read the same ("Jan 2026" for
+            // each day of a month). Repeated dates are reported by CheckBrokenDateSequence.
+            if (options.XAxis.Type == AxisType.DateTime && options.XAxis.DateTimeValues?.Count > 0) return;
+
             var seen  = new HashSet<string>(StringComparer.Ordinal);
             var dupes = new List<string>();
 
@@ -180,7 +184,8 @@ namespace TerraFluent.Chart.Reporting.Analysis
 
         private static void CheckEmptyDataset(Series series, List<DataQualityWarning> warnings)
         {
-            if (series.Data.Count == 0)
+            int? ownPoints = OwnPointCount(series);
+            if ((ownPoints ?? series.Data.Count) == 0)
             {
                 warnings.Add(new DataQualityWarning(
                     WarningSeverity.Error,
@@ -189,6 +194,8 @@ namespace TerraFluent.Chart.Reporting.Analysis
                     series.Name));
                 return;
             }
+
+            if (ownPoints.HasValue) return; // only Data can hold nulls
 
             bool anyValue = false;
             foreach (var v in series.Data)
@@ -200,6 +207,30 @@ namespace TerraFluent.Chart.Reporting.Analysis
                     "EmptyDataset",
                     $"Series '{Esc(series.Name)}' contains only null values — the dataset is effectively empty.",
                     series.Name));
+        }
+
+        /// <summary>
+        /// Number of points for chart types drawn from a list of their own (bubbles, ranges, tasks, …),
+        /// or <c>null</c> for those drawn from <see cref="Series.Data"/>.
+        /// </summary>
+        private static int? OwnPointCount(Series series)
+        {
+            switch (series.Type)
+            {
+                case ChartType.Bubble:      return series.BubbleData.Count;
+                case ChartType.Heatmap:     return series.HeatmapData.Count;
+                case ChartType.ColumnRange:
+                case ChartType.AreaRange:
+                case ChartType.ErrorBar:
+                case ChartType.Dumbbell:    return series.RangeData.Count;
+                case ChartType.BoxPlot:     return series.BoxPlotData.Count;
+                case ChartType.Candlestick:
+                case ChartType.Ohlc:        return series.OhlcData.Count;
+                case ChartType.Parliament:  return series.ParliamentData.Count;
+                case ChartType.Gantt:       return series.GanttData.Count;
+                case ChartType.Sankey:      return series.SankeyLinks.Count;
+                default:                    return null;
+            }
         }
 
         // ── Check 7 : Extremely skewed distributions ──────────────────────────────

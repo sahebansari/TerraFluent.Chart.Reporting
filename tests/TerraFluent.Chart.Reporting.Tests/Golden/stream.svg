@@ -1,0 +1,27 @@
+<svg id="pc-0" xmlns="http://www.w3.org/2000/svg" width="560" height="340" viewBox="0 0 560 340" role="img" aria-labelledby="pc-0-title" aria-describedby="pc-0-desc">
+  <title id="pc-0-title">stream</title>
+  <desc id="pc-0-desc">stream — Series: North, South. Categories: Jan to Jun. Values range from 28 to 80.</desc>
+  <style>
+    #pc-0 text           { font-family: Inter, 'Segoe UI', Arial, sans-serif; }
+    #pc-0 .chart-title   { font: bold 16px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .chart-subtitle{ font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .axis-label    { font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .axis-title    { font: 13px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .legend-label  { font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .data-label    { font: bold 11px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; pointer-events: none; }
+    #pc-0 .axis-line     { stroke: #CCD6EB; stroke-width: 1; }
+    #pc-0 .grid-line     { stroke-width: 1; fill: none; }
+  </style>
+  <rect aria-hidden="true" width="560" height="340" rx="12" ry="12" fill="#FFFFFF"/>
+  <text x="280" y="42" text-anchor="middle" class="chart-title" fill="#333333">stream</text>
+  <clipPath id="pc-0-clip"><rect x="76" y="92" width="452" height="152"/></clipPath>
+  <filter id="pc-0-clip-shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.22"/>
+  </filter>
+  <path clip-path="url(#pc-0-clip)" d="M 113.7 161.1 L 189.0 152.5 L 264.3 172.0 L 339.7 150.2 L 415.0 164.5 L 490.3 151.9 L 490.3 244.0 L 415.0 238.2 L 339.7 231.9 L 264.3 215.8 L 189.0 215.8 L 113.7 209.5 Z" fill="#7CB5EC" fill-opacity="0.80"/>
+  <path clip-path="url(#pc-0-clip)" d="M 113.7 126.5 L 189.0 120.2 L 264.3 120.2 L 339.7 104.1 L 415.0 97.8 L 490.3 92.0 L 490.3 151.9 L 415.0 164.5 L 339.7 150.2 L 264.3 172.0 L 189.0 152.5 L 113.7 161.1 Z" fill="#F7A35C" fill-opacity="0.80"/>
+  <rect x="236.0" y="282.0" width="12" height="12" rx="2" fill="#7CB5EC"/>
+  <text class="legend-label" x="254.0" y="292.0" fill="#333333">North</text>
+  <rect x="302.0" y="282.0" width="12" height="12" rx="2" fill="#F7A35C"/>
+  <text class="legend-label" x="320.0" y="292.0" fill="#333333">South</text>
+</svg>

@@ -48,6 +48,18 @@ jobs:
           --collect:"XPlat Code Coverage"
           --results-directory coverage
 
+      # .NET Framework and older .NET versions use the netstandard builds. They have code paths of
+      # their own and no test host, so the same tests run them on net8.0.
+      - name: Test (netstandard builds)
+        shell: bash
+        run: |
+          for lib in netstandard2.0 netstandard2.1; do
+            dotnet test tests/TerraFluent.Chart.Reporting.Tests \
+              --configuration Release --framework net8.0 \
+              -p:LibraryFramework=$lib \
+              --logger "console;verbosity=minimal"
+          done
+
       - name: Upload coverage
         if: matrix.os == 'ubuntu-latest'
         uses: codecov/codecov-action@v4

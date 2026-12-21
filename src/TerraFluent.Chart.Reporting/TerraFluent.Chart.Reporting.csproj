@@ -27,7 +27,7 @@
       overrides this value with -p:Version=X.Y.Z taken from that tag — so the tag, not this file,
       is the source of truth for what actually ships to nuget.org.
     -->
-    <Version>2.1.0</Version>
+    <Version>2.1.1</Version>
     <FileVersion>$(Version)</FileVersion>
     <Authors>Saheb Ansari, TerraFluent</Authors>
     <Company>TerraFluent</Company>
@@ -40,7 +40,7 @@
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageReleaseNotes>2.1.0 — Multi-colour bars (ColorByPoint), collision-aware data labels, 64px bar thickness cap, rounded corners on the free bar end only, larger default text with a 10px minimum, width-aware date-axis label thinning. Fixes left Y-axis range with a secondary axis or stacking. Up to 60× faster rendering of dense labelled charts. Full notes: https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/CHANGELOG.md</PackageReleaseNotes>
+    <PackageReleaseNotes>2.1.1 — Correctness fixes, no API changes. Bubble, stacked, waterfall, bar and inverted or logarithmic charts now line up with their axis labels. Fork() copies every option. Data tables, tooltips and click handlers show exact values. Culture() applies to every drawn number. Some charts look different, so re-check pixel-exact snapshots. Full notes: https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/CHANGELOG.md</PackageReleaseNotes>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
@@ -54,11 +54,11 @@
 
     <!--
       Detect API breaking changes against the last published baseline.
-      2.0.0 is on nuget.org, so `dotnet pack` diffs the public API against it and fails on any
+      2.1.0 is on nuget.org, so `dotnet pack` diffs the public API against it and fails on any
       breaking change. After each release ships, bump this to that released version.
     -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>2.0.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>2.1.0</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <!-- Suppress warnings when a language feature is not available in older targets -->

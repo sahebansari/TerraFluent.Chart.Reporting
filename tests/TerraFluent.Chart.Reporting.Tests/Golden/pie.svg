@@ -1,0 +1,45 @@
+<svg id="pc-0" xmlns="http://www.w3.org/2000/svg" width="560" height="340" viewBox="0 0 560 340" role="img" aria-labelledby="pc-0-title" aria-describedby="pc-0-desc">
+  <title id="pc-0-title">pie</title>
+  <desc id="pc-0-desc">pie — Series: Share. Categories: Jan to Jun. Values range from 38 to 80.</desc>
+  <style>
+    #pc-0 text           { font-family: Inter, 'Segoe UI', Arial, sans-serif; }
+    #pc-0 .chart-title   { font: bold 16px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .chart-subtitle{ font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .axis-label    { font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .axis-title    { font: 13px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .legend-label  { font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .data-label    { font: bold 11px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; pointer-events: none; }
+    #pc-0 .axis-line     { stroke: #CCD6EB; stroke-width: 1; }
+    #pc-0 .grid-line     { stroke-width: 1; fill: none; }
+  </style>
+  <rect aria-hidden="true" width="560" height="340" rx="12" ry="12" fill="#FFFFFF"/>
+  <text x="280" y="42" text-anchor="middle" class="chart-title" fill="#333333">pie</text>
+  <clipPath id="pc-0-clip"><rect x="76" y="92" width="452" height="152"/></clipPath>
+  <filter id="pc-0-clip-shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.22"/>
+  </filter>
+  <path d="M302.00,168.00 L302.00,107.20 A60.80,60.80 0 0,1 343.62,123.68 Z" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M302.00,168.00 L343.62,123.68 A60.80,60.80 0 0,1 361.92,178.32 Z" fill="#F7A35C" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M302.00,168.00 L361.92,178.32 A60.80,60.80 0 0,1 342.00,213.79 Z" fill="#90ED7D" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M302.00,168.00 L342.00,213.79 A60.80,60.80 0 0,1 269.88,219.63 Z" fill="#E4D354" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M302.00,168.00 L269.88,219.63 A60.80,60.80 0 0,1 241.75,159.84 Z" fill="#8085E9" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M302.00,168.00 L241.75,159.84 A60.80,60.80 0 0,1 302.00,107.20 Z" fill="#F15C80" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <text x="317.7" y="128.4" text-anchor="middle" class="data-label" style="fill:#333333">12%</text>
+  <text x="342.4" y="154.5" text-anchor="middle" class="data-label" style="fill:#333333">15.71%</text>
+  <text x="339.1" y="188.8" text-anchor="middle" class="data-label" style="fill:#333333">10.86%</text>
+  <text x="305.4" y="210.4" text-anchor="middle" class="data-label" style="fill:#333333">20.29%</text>
+  <text x="263.5" y="186.1" text-anchor="middle" class="data-label" style="fill:#333333">18.29%</text>
+  <text x="274.0" y="135.9" text-anchor="middle" class="data-label" style="fill:#333333">22.86%</text>
+  <rect x="147.2" y="282.0" width="12" height="12" rx="2" fill="#7CB5EC"/>
+  <text class="legend-label" x="165.2" y="292.0" fill="#333333">Jan</text>
+  <rect x="198.8" y="282.0" width="12" height="12" rx="2" fill="#F7A35C"/>
+  <text class="legend-label" x="216.8" y="292.0" fill="#333333">Feb</text>
+  <rect x="250.4" y="282.0" width="12" height="12" rx="2" fill="#90ED7D"/>
+  <text class="legend-label" x="268.4" y="292.0" fill="#333333">Mar</text>
+  <rect x="302.0" y="282.0" width="12" height="12" rx="2" fill="#E4D354"/>
+  <text class="legend-label" x="320.0" y="292.0" fill="#333333">Apr</text>
+  <rect x="353.6" y="282.0" width="12" height="12" rx="2" fill="#8085E9"/>
+  <text class="legend-label" x="371.6" y="292.0" fill="#333333">May</text>
+  <rect x="405.2" y="282.0" width="12" height="12" rx="2" fill="#F15C80"/>
+  <text class="legend-label" x="423.2" y="292.0" fill="#333333">Jun</text>
+</svg>

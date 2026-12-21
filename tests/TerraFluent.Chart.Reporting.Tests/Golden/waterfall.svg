@@ -1,0 +1,72 @@
+<svg id="pc-0" xmlns="http://www.w3.org/2000/svg" width="560" height="340" viewBox="0 0 560 340" role="img" aria-labelledby="pc-0-title" aria-describedby="pc-0-desc">
+  <title id="pc-0-title">waterfall</title>
+  <desc id="pc-0-desc">waterfall — Series: Cash. Categories: Jan to Jun. Values range from -30 to 100.</desc>
+  <style>
+    #pc-0 text           { font-family: Inter, 'Segoe UI', Arial, sans-serif; }
+    #pc-0 .chart-title   { font: bold 16px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .chart-subtitle{ font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .axis-label    { font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .axis-title    { font: 13px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .legend-label  { font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .data-label    { font: bold 11px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; pointer-events: none; }
+    #pc-0 .axis-line     { stroke: #CCD6EB; stroke-width: 1; }
+    #pc-0 .grid-line     { stroke-width: 1; fill: none; }
+  </style>
+  <rect aria-hidden="true" width="560" height="340" rx="12" ry="12" fill="#FFFFFF"/>
+  <text x="280" y="42" text-anchor="middle" class="chart-title" fill="#333333">waterfall</text>
+  <clipPath id="pc-0-clip"><rect x="76" y="92" width="452" height="152"/></clipPath>
+  <filter id="pc-0-clip-shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.22"/>
+  </filter>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="244.0" x2="528" y2="244.0"/>
+  <text class="axis-label" x="70" y="248.0" text-anchor="end" fill="#333333">0</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="224.9" x2="528" y2="224.9"/>
+  <text class="axis-label" x="70" y="228.9" text-anchor="end" fill="#333333">20</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="205.9" x2="528" y2="205.9"/>
+  <text class="axis-label" x="70" y="209.9" text-anchor="end" fill="#333333">40</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="186.8" x2="528" y2="186.8"/>
+  <text class="axis-label" x="70" y="190.8" text-anchor="end" fill="#333333">60</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="167.8" x2="528" y2="167.8"/>
+  <text class="axis-label" x="70" y="171.8" text-anchor="end" fill="#333333">80</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="148.7" x2="528" y2="148.7"/>
+  <text class="axis-label" x="70" y="152.7" text-anchor="end" fill="#333333">100</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="129.6" x2="528" y2="129.6"/>
+  <text class="axis-label" x="70" y="133.6" text-anchor="end" fill="#333333">120</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="110.6" x2="528" y2="110.6"/>
+  <text class="axis-label" x="70" y="114.6" text-anchor="end" fill="#333333">140</text>
+  <line aria-hidden="true" class="grid-line" stroke="#E6E6E6" stroke-opacity="0.45" x1="76" y1="91.5" x2="528" y2="91.5"/>
+  <text class="axis-label" x="70" y="95.5" text-anchor="end" fill="#333333">160</text>
+  <line class="axis-line" x1="76" y1="92" x2="76" y2="244"/>
+  <text class="axis-label" x="113.7" y="260.0" text-anchor="middle" fill="#333333">Jan</text>
+  <text class="axis-label" x="189.0" y="260.0" text-anchor="middle" fill="#333333">Feb</text>
+  <text class="axis-label" x="264.3" y="260.0" text-anchor="middle" fill="#333333">Mar</text>
+  <text class="axis-label" x="339.7" y="260.0" text-anchor="middle" fill="#333333">Apr</text>
+  <text class="axis-label" x="415.0" y="260.0" text-anchor="middle" fill="#333333">May</text>
+  <text class="axis-label" x="490.3" y="260.0" text-anchor="middle" fill="#333333">Jun</text>
+  <line class="axis-line" x1="76" y1="244" x2="528" y2="244"/>
+  <g>
+    <rect clip-path="url(#pc-0-clip)" x="87.3" y="148.7" width="52.7" height="95.3" fill="#2ecc71" fill-opacity="0.85" rx="3"/>
+  </g>
+  <line x1="151.3" y1="148.7" x2="226.7" y2="148.7" stroke="#E6E6E6" stroke-width="1" stroke-dasharray="2,2"/>
+  <g>
+    <rect clip-path="url(#pc-0-clip)" x="162.6" y="105.8" width="52.7" height="42.9" fill="#2ecc71" fill-opacity="0.85" rx="3"/>
+  </g>
+  <line x1="226.7" y1="105.8" x2="302.0" y2="105.8" stroke="#E6E6E6" stroke-width="1" stroke-dasharray="2,2"/>
+  <g>
+    <rect clip-path="url(#pc-0-clip)" x="238.0" y="105.8" width="52.7" height="28.6" fill="#e74c3c" fill-opacity="0.85" rx="3"/>
+  </g>
+  <line x1="302.0" y1="134.4" x2="377.3" y2="134.4" stroke="#E6E6E6" stroke-width="1" stroke-dasharray="2,2"/>
+  <g>
+    <rect clip-path="url(#pc-0-clip)" x="313.3" y="115.3" width="52.7" height="19.1" fill="#2ecc71" fill-opacity="0.85" rx="3"/>
+  </g>
+  <line x1="377.3" y1="115.3" x2="452.7" y2="115.3" stroke="#E6E6E6" stroke-width="1" stroke-dasharray="2,2"/>
+  <g>
+    <rect clip-path="url(#pc-0-clip)" x="388.6" y="115.3" width="52.7" height="14.3" fill="#e74c3c" fill-opacity="0.85" rx="3"/>
+  </g>
+  <line x1="452.7" y1="129.6" x2="528.0" y2="129.6" stroke="#E6E6E6" stroke-width="1" stroke-dasharray="2,2"/>
+  <g>
+    <rect clip-path="url(#pc-0-clip)" x="464.0" y="129.6" width="52.7" height="114.4" fill="#7CB5EC" fill-opacity="0.85" rx="3"/>
+  </g>
+  <rect x="272.6" y="282.0" width="12" height="12" rx="2" fill="#7CB5EC"/>
+  <text class="legend-label" x="290.6" y="292.0" fill="#333333">Cash</text>
+</svg>

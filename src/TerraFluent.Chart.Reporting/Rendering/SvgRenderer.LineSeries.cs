@@ -22,7 +22,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // the data breaks the line rather than being bridged by a misleading straight
             // segment. `points` keeps every drawn point (with its original category index)
             // for markers and labels.
-            bool yLog = IsLog(series.YAxisIndex == 1 ? options.YAxis2 : options.YAxis);
+            bool yLog = IsLog(AxisOf(options, series));
             var points   = new List<(double x, double y, double value, int idx)>();
             var segments = new List<List<(double x, double y, double value)>>();
             var current  = new List<(double x, double y, double value)>();
@@ -56,7 +56,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             bool smooth = series.Type == ChartType.Spline;
             string dashAttr = BuildDashAttr(series.DashStyle);
             bool   animated = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string dur      = animated ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string dur      = animated ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string aEasing  = animated ? SmilEasing(options.Animation.Easing) : string.Empty;
             bool   zoned    = series.Zones.Count > 0;
             // Prevent stroke widths from scaling when the range-selector zoom transform is active.
@@ -108,7 +108,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 string pathD = BuildPath(seg, smooth);   // BuildPath falls back to straight lines for <3 points
                 // First non-zoned segment in RS mode gets a stable ID for JS path redraw.
-                string rsIdAttr = rsPathId != null ? $" id=\"{rsPathId}\"" : "";
+                // The script redraws the whole line into that path and removes the others.
+                string rsIdAttr = rsPathId != null ? $" id=\"{rsPathId}\""
+                                : rsOrigId != null ? $" data-rs-rest=\"{rsOrigId}\"" : "";
                 rsPathId = null; // only the first path gets the ID
                 if (animated && string.IsNullOrEmpty(series.DashStyle))
                 {
@@ -138,10 +140,10 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 string xLbl = options.XAxis.Categories?.Count > idx ? options.XAxis.Categories[idx] : idx.ToString(CultureInfo.InvariantCulture);
                 string markerColor = zoned ? ZoneColorFor(series.Zones, value, color) : color;
                 if (series.MarkerEnabled) RegisterMarkerObstacle(px, py, lineMarkerR);
-                AppendDataPoint(sb, tooltipLayer, options.RenderMode, px, py, markerColor, series.Name, value, svgWidth, svgHeight, options.Tooltip, series.MarkerEnabled, lineMarkerR, options.ResolvedBackgroundColor, PaddingTop, linePlotBottom, idx, xLbl, series.MarkerSymbol, suppressVisibleMarker: isRsMode, rsGroupId: rsOrigId, hollowMarker: options.Theme.ModernStyle, bandWidth: step, bandFill: lineBand);
+                AppendDataPoint(sb, tooltipLayer, px, py, markerColor, series.Name, value, svgWidth, svgHeight, options, series.MarkerEnabled, lineMarkerR, options.ResolvedBackgroundColor, PaddingTop, linePlotBottom, idx, xLbl, series.MarkerSymbol, suppressVisibleMarker: isRsMode, rsGroupId: rsOrigId, hollowMarker: options.Theme.ModernStyle, bandWidth: step, bandFill: lineBand);
                 if (series.DataLabel.Enabled)
                     AppendMovableDataLabel(sb, px, py, py - 10 + series.DataLabel.VerticalOffset.GetValueOrDefault(), lineMarkerR,
-                        FormatDataLabel(value, series.DataLabel.FormatString),
+                        FormatDataLabel(value, series.DataLabel.FormatString, options.DisplayCulture),
                         series.DataLabel.TextColor ?? options.Theme.TextColor, series.DataLabel.BackgroundColor, series.DataLabel.TextFontSize);
             }
 
@@ -156,7 +158,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
         {
             bool hasCats = options.XAxis.Categories?.Count > 0;
             double xOffset = hasCats ? step / 2.0 : (series.Data.Count == 1 ? plotWidth / 2.0 : 0);
-            double baseY = PaddingTop + plotHeight;
+            // Fill down to the plot bottom, or up to zero at the top when the axis is inverted.
+            bool zeroAtTop = yMin > yMax && yMax <= 0;
+            double baseY = zeroAtTop ? PaddingTop : PaddingTop + plotHeight;
 
             // A gradient/pattern fill overrides the flat colour and uses its own opacity.
             bool customFill = fillPaint != null;
@@ -177,7 +181,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             }
 
             // Split into contiguous segments at nulls (or apply GapPolicy.Connect/Zero).
-            bool yLog = IsLog(series.YAxisIndex == 1 ? options.YAxis2 : options.YAxis);
+            bool yLog = IsLog(AxisOf(options, series));
             var points   = new List<(double x, double y, double value, int idx)>();
             var segments = new List<List<(double x, double y, double value)>>();
             var current  = new List<(double x, double y, double value)>();
@@ -208,7 +212,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (points.Count == 0) return;
 
             bool anim   = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
-            string aDur    = anim ? F(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
+            string aDur    = anim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
             string aEase   = anim ? SmilEasing(options.Animation.Easing) : string.Empty;
             string dashAttr  = BuildDashAttr(series.DashStyle);
 
@@ -223,14 +227,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 if (anim)
                 {
-                    double targetOp = areaOp;
                     sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{fill}\" fill=\"{areaFill}\" fill-opacity=\"0\" stroke=\"none\">");
-                    sb.AppendLine($"    <animate attributeName=\"fill-opacity\" from=\"0\" to=\"{F(targetOp)}\" dur=\"{aDur}\" fill=\"freeze\"{aEase}/>");
+                    sb.AppendLine($"    <animate attributeName=\"fill-opacity\" from=\"0\" to=\"{Ratio(areaOp)}\" dur=\"{aDur}\" fill=\"freeze\"{aEase}/>");
                     sb.AppendLine($"  </path>");
                 }
                 else
                 {
-                    sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{fill}\" fill=\"{areaFill}\" fill-opacity=\"{F(areaOp)}\" stroke=\"none\"/>");
+                    sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{fill}\" fill=\"{areaFill}\" fill-opacity=\"{Ratio(areaOp)}\" stroke=\"none\"/>");
                 }
 
                 // Line on top for this segment
@@ -254,7 +257,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             foreach (var (px, py, value, idx) in points)
             {
                 string xLbl = options.XAxis.Categories?.Count > idx ? options.XAxis.Categories[idx] : idx.ToString(CultureInfo.InvariantCulture);
-                AppendDataPoint(sb, tooltipLayer, options.RenderMode, px, py, color, series.Name, value, svgWidth, svgHeight, options.Tooltip, series.MarkerEnabled, nonStackedAreaMarkerR, options.ResolvedBackgroundColor, PaddingTop, areaPB, idx, xLbl, series.MarkerSymbol, bandWidth: step, bandFill: areaBand);
+                AppendDataPoint(sb, tooltipLayer, px, py, color, series.Name, value, svgWidth, svgHeight, options, series.MarkerEnabled, nonStackedAreaMarkerR, options.ResolvedBackgroundColor, PaddingTop, areaPB, idx, xLbl, series.MarkerSymbol, bandWidth: step, bandFill: areaBand);
             }
 
             if (series.AutoInsight != null)

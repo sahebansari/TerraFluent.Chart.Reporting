@@ -68,42 +68,12 @@ namespace TerraFluent.Chart.Reporting.Builder
         /// </summary>
         public ChartBuilder Fork()
         {
-            var fork = new ChartBuilder(_renderer);
-            var snap = _options.Clone();
-            // Copy all option fields from the snapshot into the fork's options
-            fork._options.Width             = snap.Width;
-            fork._options.Height            = snap.Height;
-            fork._options.BackgroundColor   = snap.BackgroundColor;
-            fork._options.Theme             = snap.Theme;
-            fork._options.Stacking          = snap.Stacking;
-            fork._options.PrimaryChartType  = snap.PrimaryChartType;
-            fork._options.RenderMode        = snap.RenderMode;
-            fork._options.YAxis2            = snap.YAxis2;
-            fork._options.Title.Text        = snap.Title.Text;
-            fork._options.Title.Align       = snap.Title.Align;
-            fork._options.Title.Style       = snap.Title.Style;
-            fork._options.Subtitle.Text     = snap.Subtitle.Text;
-            fork._options.Subtitle.Align    = snap.Subtitle.Align;
-            fork._options.Subtitle.Style    = snap.Subtitle.Style;
-            CopyAxisTo(snap.XAxis,  fork._options.XAxis);
-            CopyAxisTo(snap.YAxis,  fork._options.YAxis);
-            CopyLegendTo(snap.Legend, fork._options.Legend);
-            fork._options.Animation.Enabled  = snap.Animation.Enabled;
-            fork._options.Animation.Duration = snap.Animation.Duration;
-            fork._options.Animation.Easing   = snap.Animation.Easing;
-            fork._options.Tooltip            = snap.Tooltip;
-            fork._options.PointClickHandler  = snap.PointClickHandler;
-            fork._options.ExportButtonEnabled = snap.ExportButtonEnabled;
-            fork._options.ExportButtonLabel   = snap.ExportButtonLabel;
-            fork._options.ExportMenuEnabled   = snap.ExportMenuEnabled;
-            fork._options.ExportMenuFormats   = new System.Collections.Generic.List<string>(snap.ExportMenuFormats);
-            foreach (var s in snap.Series) fork._options.Series.Add(s);
-            foreach (var a in snap.Annotations) fork._options.Annotations.Add(a);
-            fork._globalDataLabels           = _globalDataLabels;
-            fork._throwOnDataQualityErrors    = _throwOnDataQualityErrors;
-            fork._options.LabelLayout        = snap.LabelLayout?.Clone();
-            fork._options.AnnotationLayout    = snap.AnnotationLayout?.Clone();
-            return fork;
+            // ChartOptions.Clone() is the single copy routine: an option added there is forked too.
+            return new ChartBuilder(_renderer, _options.Clone())
+            {
+                _globalDataLabels         = _globalDataLabels,
+                _throwOnDataQualityErrors = _throwOnDataQualityErrors
+            };
         }
 
         /// <summary>
@@ -112,47 +82,6 @@ namespace TerraFluent.Chart.Reporting.Builder
         /// Alias for <see cref="Fork"/>.
         /// </summary>
         public ChartBuilder Clone() => Fork();
-
-        private static void CopyAxisTo(Models.Axis src, Models.Axis dst)
-        {
-            dst.Title          = src.Title;
-            dst.Min            = src.Min;
-            dst.Max            = src.Max;
-            dst.Visible        = src.Visible;
-            dst.GridLineVisible = src.GridLineVisible;
-            dst.GridLineColor  = src.GridLineColor;
-            dst.LabelFormat    = src.LabelFormat;
-            dst.TickInterval   = src.TickInterval;
-            dst.LabelRotation  = src.LabelRotation;
-            dst.Categories.AddRange(src.Categories);
-            foreach (var b in src.PlotBands)
-                dst.PlotBands.Add(new Models.PlotBand { From = b.From, To = b.To, Color = b.Color, Label = b.Label });
-            foreach (var l in src.PlotLines)
-                dst.PlotLines.Add(new Models.PlotLine { Value = l.Value, Color = l.Color, Width = l.Width, DashStyle = l.DashStyle, Label = l.Label });
-        }
-
-        private static void CopyLegendTo(Models.Legend src, Models.Legend dst)
-        {
-            dst.Enabled         = src.Enabled;
-            dst.Align           = src.Align;
-            dst.VerticalAlign   = src.VerticalAlign;
-            dst.Layout          = src.Layout;
-            dst.X               = src.X;
-            dst.Y               = src.Y;
-            dst.Padding         = src.Padding;
-            dst.Margin          = src.Margin;
-            dst.ItemStyle       = src.ItemStyle;
-            dst.ItemFontSize    = src.ItemFontSize;
-            dst.ItemFontColor   = src.ItemFontColor;
-            dst.SymbolWidth     = src.SymbolWidth;
-            dst.SymbolHeight    = src.SymbolHeight;
-            dst.SymbolRadius    = src.SymbolRadius;
-            dst.BorderColor     = src.BorderColor;
-            dst.BorderWidth     = src.BorderWidth;
-            dst.BorderRadius    = src.BorderRadius;
-            dst.BackgroundColor = src.BackgroundColor;
-        }
-
 
         /// <summary>
         /// Sets the default series type to Pie (or Donut).
@@ -568,9 +497,12 @@ namespace TerraFluent.Chart.Reporting.Builder
         }
 
         /// <summary>
-        /// Inverts the primary Y-axis direction: minimum value at top, maximum at bottom.
-        /// Useful for ranking charts (rank 1 at top) and depth charts.
+        /// Appends a data table below the chart with the exact value per category of every visible Line,
+        /// Spline, Area, Column, Bar and Scatter series. A series' <c>DataLabel</c> format, if set, is used
+        /// for its column. Lists at most 30 rows and says so when there are more.
         /// </summary>
+        /// <param name="rowHeight">Height of each row in pixels.</param>
+        /// <param name="fontSize">Font size of the table text in pixels.</param>
         public ChartBuilder ShowDataTable(int rowHeight = 20, int fontSize = 10)
         {
             _options.DataTable.Visible   = true;
@@ -597,7 +529,10 @@ namespace TerraFluent.Chart.Reporting.Builder
             return this;
         }
 
-        /// <summary>Sets the display culture for axis tick-label number formatting and the SVG <c>lang</c> attribute.</summary>
+        /// <summary>
+        /// Sets the display culture for every number drawn on the chart (axis ticks, data labels, tooltips,
+        /// data table) and the SVG <c>lang</c> attribute.
+        /// </summary>
         public ChartBuilder Culture(System.Globalization.CultureInfo culture)
         {
             _options.DisplayCulture = culture ?? throw new ArgumentNullException(nameof(culture));
@@ -942,6 +877,9 @@ namespace TerraFluent.Chart.Reporting.Builder
         /// <para>The callback receives a point-data object
         /// <c>{ index, value, name, color, x, y, category }</c> and the original DOM <c>MouseEvent</c>
         /// as a second argument.</para>
+        /// <para><c>value</c> is the exact, unformatted number. Types with several numbers per point pass
+        /// the high value (ColumnRange, AreaRange, ErrorBar, Dumbbell), the close (Candlestick, Ohlc),
+        /// the median (BoxPlot), Z (Bubble) or the duration (Gantt).</para>
         /// </remarks>
         /// <param name="handler">JS function name or inline expression. Must not be empty.</param>
         public ChartBuilder OnPointClick(string handler)

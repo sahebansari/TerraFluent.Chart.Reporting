@@ -285,6 +285,86 @@ public class DataQualityAnalyzerTests
         Assert.Contains(report.Warnings, w => w.Category == "EmptyDataset" && w.Severity == WarningSeverity.Error);
     }
 
+    [Theory]
+    [MemberData(nameof(TypesWithTheirOwnDataList))]
+    public void Analyze_SeriesWithItsOwnDataList_IsNotEmpty(ChartType type)
+    {
+        var series = SeriesWithTheirOwnDataList.Single(s => s.Type == type);
+
+        Assert.Empty(DataQualityAnalyzer.Analyze(Options(o => o.Series.Add(series))).Warnings);
+    }
+
+    public static IEnumerable<object[]> TypesWithTheirOwnDataList =>
+        SeriesWithTheirOwnDataList.Select(s => new object[] { s.Type });
+
+    private static readonly Series[] SeriesWithTheirOwnDataList =
+    {
+        new Series { Name = "S", Type = ChartType.Bubble, BubbleData = { new BubblePoint(1, 2, 3) } },
+        new Series { Name = "S", Type = ChartType.Heatmap, HeatmapData = { new HeatmapPoint(0, 0, 1) } },
+        new Series { Name = "S", Type = ChartType.ColumnRange, RangeData = { new RangePoint(1, 2) } },
+        new Series { Name = "S", Type = ChartType.AreaRange, RangeData = { new RangePoint(1, 2) } },
+        new Series { Name = "S", Type = ChartType.ErrorBar, RangeData = { new RangePoint(1, 2) } },
+        new Series { Name = "S", Type = ChartType.Dumbbell, RangeData = { new RangePoint(1, 2) } },
+        new Series { Name = "S", Type = ChartType.BoxPlot, BoxPlotData = { new BoxPlotPoint(1, 2, 3, 4, 5) } },
+        new Series { Name = "S", Type = ChartType.Candlestick, OhlcData = { new OhlcPoint(1, 4, 0, 3) } },
+        new Series { Name = "S", Type = ChartType.Ohlc, OhlcData = { new OhlcPoint(1, 4, 0, 3) } },
+        new Series { Name = "S", Type = ChartType.Parliament, ParliamentData = { new ParliamentGroup("P", "#123456", 10) } },
+        new Series { Name = "S", Type = ChartType.Gantt, GanttData = { new GanttTask { Name = "T", Start = 0, End = 1 } } },
+        new Series { Name = "S", Type = ChartType.Sankey, SankeyLinks = { new SankeyLink { From = 0, To = 1, Value = 5 } } },
+    };
+
+    /// <summary>Data in a list the chart type does not draw leaves the chart just as empty.</summary>
+    [Theory]
+    [InlineData(ChartType.Bubble)]
+    [InlineData(ChartType.Heatmap)]
+    [InlineData(ChartType.ColumnRange)]
+    [InlineData(ChartType.BoxPlot)]
+    [InlineData(ChartType.Candlestick)]
+    [InlineData(ChartType.Gantt)]
+    [InlineData(ChartType.Sankey)]
+    [InlineData(ChartType.Parliament)]
+    public void Analyze_DataInTheWrongList_IsStillEmpty(ChartType type)
+    {
+        var report = DataQualityAnalyzer.Analyze(Options(o =>
+            o.Series.Add(new Series { Name = "S", Type = type, Data = { 1, 2, 3 } })));
+
+        Assert.Equal("EmptyDataset", Assert.Single(report.Warnings).Category);
+    }
+
+    [Fact]
+    public void ThrowOnDataQualityErrors_AcceptsABubbleChart()
+    {
+        string svg = ChartBuilder.Create().ThrowOnDataQualityErrors()
+            .Series(s => s.AddBubble("B", new[] { new BubblePoint(1, 2, 3), new BubblePoint(4, 5, 6) }))
+            .RenderToSvg();
+
+        Assert.Contains("<circle", svg);
+    }
+
+    // ── Date axes: labels are formatted dates, so equal labels are normal ─────
+
+    [Fact]
+    public void Analyze_DistinctDatesSharingALabel_AreNotDuplicates()
+    {
+        var days = Enumerable.Range(0, 10).Select(i => new DateTime(2026, 1, 1).AddDays(i));
+        var report = ChartBuilder.Create().XAxisDateTime(days, "MMM yyyy")
+            .Series(s => s.AddLine("S", Enumerable.Range(1, 10).Select(i => (double)i)))
+            .AnalyzeDataQuality();
+
+        Assert.Empty(report.Warnings);
+    }
+
+    [Fact]
+    public void Analyze_RepeatedDate_IsReportedOnceAsABrokenSequence()
+    {
+        var day = new DateTime(2026, 1, 1);
+        var report = ChartBuilder.Create().XAxisDateTime(new[] { day, day, day.AddDays(1) }, "dd MMM")
+            .Series(s => s.AddLine("S", new double[] { 1, 2, 3 }))
+            .AnalyzeDataQuality();
+
+        Assert.Equal("BrokenDateSequence", Assert.Single(report.Warnings).Category);
+    }
+
     // ── Check 7 : Extremely skewed distributions ──────────────────────────────
 
     [Fact]

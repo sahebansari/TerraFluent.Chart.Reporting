@@ -1,0 +1,32 @@
+<svg id="pc-0" xmlns="http://www.w3.org/2000/svg" width="560" height="340" viewBox="0 0 560 340" role="img" aria-labelledby="pc-0-title" aria-describedby="pc-0-desc">
+  <title id="pc-0-title">gauge</title>
+  <desc id="pc-0-desc">gauge — Series: Load. Categories: Jan to Jun. Values range from 67.5 to 67.5.</desc>
+  <style>
+    #pc-0 text           { font-family: Inter, 'Segoe UI', Arial, sans-serif; }
+    #pc-0 .chart-title   { font: bold 16px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .chart-subtitle{ font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .axis-label    { font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .axis-title    { font: 13px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .legend-label  { font: 12px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
+    #pc-0 .data-label    { font: bold 11px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; pointer-events: none; }
+    #pc-0 .axis-line     { stroke: #CCD6EB; stroke-width: 1; }
+    #pc-0 .grid-line     { stroke-width: 1; fill: none; }
+  </style>
+  <rect aria-hidden="true" width="560" height="340" rx="12" ry="12" fill="#FFFFFF"/>
+  <text x="280" y="42" text-anchor="middle" class="chart-title" fill="#333333">gauge</text>
+  <clipPath id="pc-0-clip"><rect x="76" y="92" width="452" height="152"/></clipPath>
+  <filter id="pc-0-clip-shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.22"/>
+  </filter>
+  <path d="M250.9,206.0 A51.1,51.1 0 1,1 353.1,206.0" fill="none" stroke="#E6E6E6"
+        stroke-width="25.5" stroke-linecap="butt"/>
+  <path d="M250.9,206.0 A51.1,51.1 0 1,1 353.1,206.0" fill="none" stroke="#7CB5EC"
+        stroke-width="25.5" stroke-linecap="butt"
+        pathLength="1" stroke-dasharray="0.675 2"/>
+  <text x="302.0" y="214.0" text-anchor="middle" font-size="22" font-weight="bold" fill="#333333">67.5</text>
+  <text x="302.0" y="234.0" text-anchor="middle" class="axis-label" fill="#333333">Load</text>
+  <text x="244.9" y="220.0" text-anchor="end" class="axis-label" fill="#333333">0</text>
+  <text x="359.1" y="220.0" text-anchor="start" class="axis-label" fill="#333333">100</text>
+  <rect x="272.6" y="282.0" width="12" height="12" rx="2" fill="#7CB5EC"/>
+  <text class="legend-label" x="290.6" y="292.0" fill="#333333">Load</text>
+</svg>

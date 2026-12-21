@@ -57,7 +57,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
             // Normalise invalid numeric inputs so geometry generation never emits
             // non-SVG tokens like NaN/Infinity.
-            SanitizeNonFiniteInputs(options);
+            options = WithFiniteInputs(options);
 
             int svgWidth  = options.Width  ?? 600;
             int svgHeight = options.Height;
@@ -82,8 +82,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (drawsXAxisLabels && options.XAxis.Categories != null && options.XAxis.Categories.Count > 0)
             {
                 var cats     = options.XAxis.Categories;
-                int maxLen   = 0;
-                foreach (var c in cats) if (c.Length > maxLen) maxLen = c.Length;
+                double maxLen = 0;
+                foreach (var c in cats) maxLen = Math.Max(maxLen, TextLength(c));
                 double cStep = (double)(svgWidth - PaddingLeft - rightPad) / cats.Count;
                 var llPre    = ComputeLabelLayout(options, cats, cStep);
                 if (llPre.Rotation != 0)
@@ -94,7 +94,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 // Word-wrap adds extra lines below the tick — reserve their height
                 if (llPre.WordWrap && maxLen > llPre.MaxCharsPerLine)
                 {
-                    int extraLines = (int)Math.Ceiling((double)maxLen / llPre.MaxCharsPerLine) - 1;
+                    int extraLines = (int)Math.Ceiling(maxLen / llPre.MaxCharsPerLine) - 1;
                     labelVertH += extraLines * (llPre.FontSize + 2);
                 }
             }
@@ -147,9 +147,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         // value-axis (YAxis) title along the bottom like an x-axis title, so reserve
                         // room for it too — otherwise the title and the legend overlap.
                         int xTickH      = labelVertH > 0 ? labelVertH + 14 : 20;
-                        bool hasXTitle_ = isBarChart
-                            ? options.Stacking == Stacking.None && !string.IsNullOrEmpty(options.YAxis?.Title)
-                            : !string.IsNullOrEmpty(options.XAxis?.Title);
+                        bool hasXTitle_ = !string.IsNullOrEmpty(isBarChart ? options.YAxis?.Title : options.XAxis?.Title);
                         int xTitleBlock = hasXTitle_ ? 32 : 0; // 24 title height + 8 gap after
                         int needed      = xTickH + 8 + xTitleBlock + (int)Math.Ceiling(legendH) + 8;
                         if (needed > effectiveBottomPad)
@@ -167,18 +165,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
             int plotHeight = svgHeight - contentShift - PaddingTop - effectiveBottomPad;
 
             // Data table: extend the SVG canvas downward to fit the table rows.
-            int tableRowCount = 0;
-            int tableHeight   = 0;
-            if (options.DataTable.Visible)
-            {
-                var tblCats = options.XAxis?.Categories;
-                int nRows = (tblCats != null && tblCats.Count > 0)
-                    ? tblCats.Count
-                    : (options.Series.Count > 0 ? options.Series[0].Data.Count : 0);
-                tableRowCount = System.Math.Min(nRows, 30);
-                tableHeight   = (tableRowCount + 1) * options.DataTable.RowHeight + 16; // +1 header, 16 padding
-                svgHeight    += tableHeight;
-            }
+            int tableRows = options.DataTable.Visible ? DataTableRowCount(options) : 0;
+            int tableY    = svgHeight;
+            svgHeight    += DataTableHeight(options, tableRows);
 
             // Range selector: reserve strip height below everything else (Interactive only).
             int rsStripH = 0;
@@ -197,9 +186,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 bool hasBottomLeg_  = options.Legend?.Enabled == true
                     && !string.Equals(options.Legend.VerticalAlign ?? "bottom", "top",
                                       StringComparison.OrdinalIgnoreCase);
-                bool hasXTitleBot_  = isBarChart
-                    ? options.Stacking == Stacking.None && !string.IsNullOrEmpty(options.YAxis?.Title)
-                    : !string.IsNullOrEmpty(options.XAxis?.Title);
+                bool hasXTitleBot_  = !string.IsNullOrEmpty(isBarChart ? options.YAxis?.Title : options.XAxis?.Title);
                 if (hasBottomLeg_ && hasXTitleBot_)
                 {
                     int xTickH_ = labelVertH > 0 ? labelVertH + 14 : 20;
@@ -251,18 +238,19 @@ sb.AppendLine($"  <rect aria-hidden=\"true\" width=\"{svgWidth}\" height=\"{svgH
             // --- Chart header: title & subtitle (never shifted by topLegendOffset) ---
             if (titleLines.Count > 0)
             {
+                var (titleX, titleAnchor) = HeaderPosition(options.Title?.Align, svgWidth);
                 string ts = !string.IsNullOrEmpty(options.Title?.Style) ? $" style=\"{Escape(options.Title!.Style)}\"" : "";
                 if (titleLines.Count == 1)
                 {
-                    sb.AppendLine($"  <text x=\"{svgWidth / 2}\" y=\"42\" text-anchor=\"middle\" class=\"chart-title\" fill=\"{Escape(options.Theme.TextColor)}\"{ts}>{Escape(titleLines[0])}</text>");
+                    sb.AppendLine($"  <text x=\"{titleX}\" y=\"42\" text-anchor=\"{titleAnchor}\" class=\"chart-title\" fill=\"{Escape(options.Theme.TextColor)}\"{ts}>{Escape(titleLines[0])}</text>");
                 }
                 else
                 {
-                    sb.AppendLine($"  <text x=\"{svgWidth / 2}\" y=\"42\" text-anchor=\"middle\" class=\"chart-title\" fill=\"{Escape(options.Theme.TextColor)}\"{ts}>");
+                    sb.AppendLine($"  <text x=\"{titleX}\" y=\"42\" text-anchor=\"{titleAnchor}\" class=\"chart-title\" fill=\"{Escape(options.Theme.TextColor)}\"{ts}>");
                     for (int li = 0; li < titleLines.Count; li++)
                     {
                         int dy = li == 0 ? 0 : titleLineH;
-                        sb.AppendLine($"    <tspan x=\"{svgWidth / 2}\" dy=\"{dy}\">{Escape(titleLines[li])}</tspan>");
+                        sb.AppendLine($"    <tspan x=\"{titleX}\" dy=\"{dy}\">{Escape(titleLines[li])}</tspan>");
                     }
                     sb.AppendLine("  </text>");
                 }
@@ -270,7 +258,8 @@ sb.AppendLine($"  <rect aria-hidden=\"true\" width=\"{svgWidth}\" height=\"{svgH
             if (!string.IsNullOrEmpty(options.Subtitle?.Text))
             {
                 string ss = !string.IsNullOrEmpty(options.Subtitle.Style) ? $" style=\"{Escape(options.Subtitle.Style)}\"" : "";
-                sb.AppendLine($"  <text x=\"{svgWidth / 2}\" y=\"{60 + titleExtraH}\" text-anchor=\"middle\" class=\"chart-subtitle\" fill=\"{Escape(options.Theme.TextColor)}\"{ss}>{Escape(options.Subtitle.Text)}</text>");
+                var (subX, subAnchor) = HeaderPosition(options.Subtitle.Align, svgWidth);
+                sb.AppendLine($"  <text x=\"{subX}\" y=\"{60 + titleExtraH}\" text-anchor=\"{subAnchor}\" class=\"chart-subtitle\" fill=\"{Escape(options.Theme.TextColor)}\"{ss}>{Escape(options.Subtitle.Text)}</text>");
             }
 
             // Parliament charts use their own spatial encoding (hemicycle) — skip standard axes.
@@ -312,7 +301,7 @@ sb.AppendLine($"  <rect aria-hidden=\"true\" width=\"{svgWidth}\" height=\"{svgH
 
             // --- Series (shapes only; tooltips go into tooltip overlay) ---
             var tooltipLayer = new StringBuilder();
-            AppendSeries(sb, options, svgWidth, svgHC, plotWidth, plotHeight, clipId, tooltipLayer, xAxisTitleY);
+            AppendSeries(sb, options, svgWidth, svgHC, plotWidth, plotHeight, clipId, tooltipLayer);
 
             // --- Annotations (labels / shapes drawn above the series) ---
             if (options.Annotations.Count > 0)
@@ -352,11 +341,8 @@ sb.AppendLine($"  <rect aria-hidden=\"true\" width=\"{svgWidth}\" height=\"{svgH
                 AppendInteractiveScript(sb, options, svgId, plotWidth, plotHeight);
 
             // --- Data table (below all other content) ---
-            if (options.DataTable.Visible && tableRowCount > 0)
-            {
-                int tableY = svgHeight - tableHeight;
-                AppendDataTable(sb, options, svgWidth, tableY, tableRowCount);
-            }
+            if (tableRows > 0)
+                AppendDataTable(sb, options, svgWidth, tableY, tableRows);
 
             // --- Attribution / branding label (corner) ---
             AppendCredits(sb, options, svgWidth, svgHeight);
@@ -375,7 +361,7 @@ sb.AppendLine($"  <rect aria-hidden=\"true\" width=\"{svgWidth}\" height=\"{svgH
 
             double fs     = cr.FontSize > 0 ? cr.FontSize : 9;
             string color  = Escape(cr.Color ?? options.Theme.TextColor);
-            string op     = F(Math.Max(0.0, Math.Min(1.0, cr.Opacity)));
+            string op     = Ratio(Math.Max(0.0, Math.Min(1.0, cr.Opacity)));
             const double margin = 10.0;
 
             bool right = cr.Position == CreditsPosition.BottomRight || cr.Position == CreditsPosition.TopRight;
@@ -409,6 +395,14 @@ sb.AppendLine($"  <rect aria-hidden=\"true\" width=\"{svgWidth}\" height=\"{svgH
             sb.AppendLine("  </g>");
         }
 
+        /// <summary>X position and <c>text-anchor</c> of a title or subtitle with the given alignment.</summary>
+        private static (int X, string Anchor) HeaderPosition(string? align, int svgWidth)
+        {
+            if (string.Equals(align, "left", StringComparison.OrdinalIgnoreCase))  return (CanvasPadding, "start");
+            if (string.Equals(align, "right", StringComparison.OrdinalIgnoreCase)) return (svgWidth - CanvasPadding, "end");
+            return (svgWidth / 2, "middle");
+        }
+
         // Horizontal bar charts draw category labels in the left gutter (anchored at PaddingLeft - 8).
         // Estimate the widest label and widen the gutter so long text is not clipped at the edge,
         // capped so labels never consume more than ~45% of the canvas width.
@@ -421,12 +415,8 @@ sb.AppendLine($"  <rect aria-hidden=\"true\" width=\"{svgWidth}\" height=\"{svgH
             var cats   = options.XAxis?.Categories;
             if (isBar && cats != null && cats.Count > 0)
             {
-                int maxLen = 0;
-                foreach (var c in cats)
-                {
-                    int len = c?.Length ?? 0;
-                    if (len > maxLen) maxLen = len;
-                }
+                double maxLen = 0;
+                foreach (var c in cats) maxLen = Math.Max(maxLen, TextLength(c));
                 if (maxLen == 0) return PaddingLeftDefault;
 
                 // .axis-label is AxisLabelBasePx (× scale, floored at MinAxisFontPx); glyph width ≈ fontSize × 0.6.
@@ -465,31 +455,12 @@ sb.AppendLine($"  <rect aria-hidden=\"true\" width=\"{svgWidth}\" height=\"{svgH
         {
             if (options.YAxis == null || !options.YAxis.Visible) return 0;
 
-            bool yLog = IsLog(options.YAxis);
-            var (yMinRaw, yMaxRaw) = ResolvePrimaryYBounds(options);
-            string? yTickFmt = options.YAxis.LabelFormat
-                ?? (options.Stacking == Stacking.Percent ? "{value}%" : null);
+            var (yMinRaw, yMaxRaw) = ResolveAxisBounds(options);
+            string? yTickFmt = ValueTickFormat(options, options.YAxis);
 
-            List<double> yTicks;
-            if (yLog)
-            {
-                yTicks = GenerateLogTicks(yMinRaw, yMaxRaw);
-            }
-            else
-            {
-                double tickStep = options.YAxis.TickInterval.HasValue && options.YAxis.TickInterval.Value > 0
-                    ? options.YAxis.TickInterval.Value
-                    : NiceStep((yMaxRaw - yMinRaw) / 5);
-                double firstTick = Math.Floor(yMinRaw / tickStep) * tickStep;
-                yTicks = EnumerateLinearTicks(firstTick, yMaxRaw, tickStep);
-            }
-
-            int maxLen = 0;
-            foreach (double tick in yTicks)
-            {
-                int len = FormatAxisTick(tick, yTickFmt).Length;
-                if (len > maxLen) maxLen = len;
-            }
+            double maxLen = 0;
+            foreach (double tick in AxisTicks(options.YAxis, yMinRaw, yMaxRaw))
+                maxLen = Math.Max(maxLen, TextLength(FormatAxisTick(tick, yTickFmt, options.DisplayCulture)));
             if (maxLen == 0) return 0;
 
             // .axis-label is AxisLabelBasePx (× scale, floored at MinAxisFontPx); glyph width ≈ fontSize × 0.6.
