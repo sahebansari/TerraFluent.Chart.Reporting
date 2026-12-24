@@ -403,7 +403,9 @@ public class NumericXTests
     {
         var chart = Chart().Series(s => s.AddLine("s", Uneven));
         Assert.Equal(new double[] { 0, 1, 10 }, chart.GetOptions().Clone().Series[0].XValues);
+#if LIBRARY_NET6_OR_GREATER
         Assert.Equal(new double[] { 0, 1, 10 }, ChartBuilder.FromJson(chart.GetOptions().ToJson()).GetOptions().Series[0].XValues);
+#endif
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-# API cheatsheet (verified against source, v2.1.1)
+# API cheatsheet (verified against source, v2.2.0)
 
 Every method below exists. **If you need something that isn't here, it probably doesn't exist.** Check `ChartBuilder.GetOptions()` (the raw `ChartOptions` model) before inventing an API.
 

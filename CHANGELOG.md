@@ -4,10 +4,10 @@ All notable changes to TerraFluent.Chart.Reporting are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.2.0] — 2026-12-24
 
-Planned as 2.2.0. This release adds API; nothing is removed. Charts that don't use the new API look
-the same as in 2.1.1, except for the bubble charts described under Changed.
+This release adds API; nothing is removed. Charts that don't use the new API look the same as in
+2.1.1, except for the bubble and scatter charts described under Changed and Fixed.
 
 ### Added
 
@@ -190,7 +190,7 @@ Static, Animated (SMIL) and Interactive (JS). It ships with 18 built-in themes, 
 zero external dependencies, and targets `netstandard2.0`, `netstandard2.1`, `net6.0`, `net8.0` and
 `net10.0`.
 
-[Unreleased]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.1.1...HEAD
+[2.2.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/releases/tag/v2.0.0

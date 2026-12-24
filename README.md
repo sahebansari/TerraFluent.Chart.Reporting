@@ -19,22 +19,27 @@ A fluent C# library for generating **SVG charts server-side** — zero JavaScrip
 
 ---
 
-## What's New in 2.1
+## What's New in 2.2
 
-- **Multi-colour bars:** `ColorByPoint()` gives every column or bar its own colour, from the theme palette or your own list.
-- **Collision-aware data labels:** labels steer clear of each other, of lines and of markers. Bar labels slide within their segment; line labels move above, below or beside their point.
-- **Cleaner bars:** bars are at most 64px thick, and rounded corners sit only on the free end. In a stack, only the outermost segment is rounded.
-- **More readable text:** 12px axis labels, 13px axis titles and 11px data labels, never below 10px. Date-axis labels are thinned by width, so long formats such as `dd-MMM-yyyy` don't overlap.
-- **Fixed:** the left Y-axis now matches the bars on charts with a secondary axis or stacking.
-- **Faster:** dense labelled charts render up to 60× faster, with far less memory.
+- **Numeric and time X axes:** points can carry their own X value or date and are spaced by it, so missing days leave a gap. Stacks, tooltips, annotations and the range selector follow along.
+- **Data binding:** `Bind(items, …)` reads categories, dates and series straight from your own objects.
+- **Any numeric type:** pass `int`, `long`, `decimal` or `float` data without converting it to `double`.
+- **Fitted Y axis:** `YAxisStartAtZero(false)` keeps small changes in large values visible.
+- **Repeatable output:** `Id("sales")` makes a chart render to the same text every time, for caching and comparing.
 
-2.1 adds API without breaking any, but default visuals change. See the [Changelog](https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/CHANGELOG.md) for details.
+```csharp
+.Bind(orders, b => b
+    .X(o => o.Date)                    // spaced by time
+    .AddColumn("Total", o => o.Total)) // any numeric type
+```
+
+2.2 adds API without removing any. Bubble charts combined with other series look different. See the [Changelog](https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/CHANGELOG.md) for details.
 
 ---
 
 ## Table of Contents
 
-- [What's New in 2.1](#whats-new-in-21)
+- [What's New in 2.2](#whats-new-in-22)
 - [Supported Targets](#supported-targets)
 - [Installation](#installation)
 - [Quick Start](#quick-start)
