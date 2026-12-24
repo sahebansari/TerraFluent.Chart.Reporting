@@ -4,6 +4,13 @@ All notable changes to TerraFluent.Chart.Reporting are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The NuGet package's project link now opens the product page at
+  <https://terrafluent.dev/chart/>. The source link still opens GitHub.
+
 ## [2.3.0] — 2026-12-24
 
 Tooltips on numeric and time X axes now say where a point is. No public type or member is added or

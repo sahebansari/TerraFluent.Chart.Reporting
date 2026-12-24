@@ -35,7 +35,7 @@
     <Description>A fluent C#/.NET library for server-side SVG chart and data-visualization generation — zero JavaScript, zero external dependencies. Renders 26 chart types (Line, Spline, Area, Column, Bar, Pie/Donut, Scatter, Bubble, Heatmap, Waterfall, Gauge, DataRing, Radar, BoxPlot, Candlestick, OHLC, Funnel, Treemap, Gantt, Sankey, Parliament, and more) as Static, Animated, or Interactive SVG — ideal for PDF reports, email, dashboards, ASP.NET Core, and Blazor.</Description>
     <PackageTags>svg;chart;charts;charting;chart-library;chart-generator;svg-generator;data-visualization;visualization;reporting;reports;dashboard;pdf;email;html;server-side;fluent;zero-dependency;dotnet;csharp;aspnetcore;blazor;netstandard;gantt;sankey;candlestick;waterfall;treemap;radar;gauge;heatmap;funnel</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/sahebansari/TerraFluent.Chart.Reporting</PackageProjectUrl>
+    <PackageProjectUrl>https://terrafluent.dev/chart/</PackageProjectUrl>
     <RepositoryUrl>https://github.com/sahebansari/TerraFluent.Chart.Reporting</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
