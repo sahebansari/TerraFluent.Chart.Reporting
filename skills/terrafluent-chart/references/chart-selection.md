@@ -13,7 +13,7 @@ Match the user's words and the **shape of their data** to a series method. When 
 | "share", "breakdown", "split", "percentage of", "composition" (≤ 6 parts) | `.AsPie()` + `AddPie` (donut: `cfg.DonutHole(0.55)`) | `double[]` + `.Labels(...)` |
 | "breakdown" with many parts, "allocation", "portfolio", "disk usage" | `AddTreemap` | `double[]` + X categories as names |
 | "mix over time", "100 %" | `AddColumn` × N + `.StackPercent()` | `double[]` per series |
-| "correlation", "relationship", "vs" of two measures | `AddBubble` for true numeric X; `AddScatter` is category-indexed only | `BubblePoint(x, y, z)` |
+| "correlation", "relationship", "vs" of two measures | `AddScatter` with X values (2.2+); before 2.2, `AddBubble` | `XYPoint(x, y)` |
 | "three metrics", "size = …" | `AddBubble` | `BubblePoint(x, y, z)` |
 | "matrix", "by day and hour", "grid", "intensity" | `AddHeatmap` | `HeatmapPoint(col, row, value)` + `cfg.HeatmapRowLabels` |
 | "bridge", "P&L", "from A to B", "what drove the change" | `AddWaterfall` | `double?[]` deltas + `bool[] totals` |
@@ -53,7 +53,9 @@ Match the user's words and the **shape of their data** to a series method. When 
 | "brand colours" | `.Colors("#hex1", "#hex2", …)` or `ChartTheme.Custom(colors: new[] { … })` |
 | "German/French number format" | `.Culture("de-DE")` |
 | "Arabic/Hebrew" | `.RightToLeft()` + `.Culture("ar-SA")` |
-| "dates on the X axis" | `.XAxisDateTime(dates, "MMM yy")` |
+| "dates on the X axis" | `.XAxisDateTime(dates, "MMM yy")` (evenly spaced) |
+| "irregular dates", "gaps for missing days" | `.XAxisTime(dates)` or `XYPoint` data with dates (2.2+) |
+| "zoom in on small changes" | `.YAxisStartAtZero(false)` (2.2+) |
 
 ## Built-in templates (one call presets)
 

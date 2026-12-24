@@ -14,7 +14,7 @@ All 26 chart types available in TerraFluent.Chart.Reporting, each with a complet
 | [Column](#4-column) | `AddColumn` | `double[]` | Category comparison |
 | [Bar (horizontal)](#5-bar-horizontal) | `AddBar` | `double[]` | Ranked categories |
 | [Pie / Donut](#6-pie--donut) | `Add` + `.AsPie()` | `double[]` | Part-of-whole |
-| [Scatter](#7-scatter) | `AddScatter` | `double[]` | Correlation / distribution |
+| [Scatter](#7-scatter) | `AddScatter` | `double[]` / `XYPoint[]` | Correlation / distribution |
 | [Waterfall](#8-waterfall) | `AddWaterfall` | `double?[]` + `bool[]` | Cumulative P&L |
 | [Gauge](#9-gauge) | `AddGauge` | single `double` | Single KPI dial |
 | [DataRing](#10-dataring) | `AddDataRing` | single `double` | Full-circle KPI ring |
@@ -321,7 +321,15 @@ string svg = ChartBuilder.Create()
     .RenderToSvg();
 ```
 
-**Rendered output:** Two sets of coloured dots plotted at their respective Y-values. No lines connect the dots. A legend distinguishes Team A (blue) from Team B (orange).
+**Rendered output:** Two sets of coloured dots plotted at their respective Y-values, evenly spaced. No lines connect the dots. A legend distinguishes Team A (blue) from Team B (orange).
+
+To plot one measure against another, give each dot its own X value:
+
+```csharp
+.AddScatter("Team A", new[] { new XYPoint(120, 62), new XYPoint(95, 58), new XYPoint(160, 74) })
+```
+
+See [Numeric and Time X-Axes](advanced.md#numeric-and-time-x-axes).
 
 ---
 

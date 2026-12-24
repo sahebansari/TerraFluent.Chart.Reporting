@@ -195,9 +195,92 @@ await builder.RenderToHtmlFileAsync("output/chart.html", "Caption", cancellation
 
 **Output with rotation:** Category labels are rotated 45° counter-clockwise, preventing overlap on dense charts.
 
-### Numeric X-Axis (no categories)
+### Numeric and Time X-Axes
 
-Use `XAxis.Min`, `XAxis.Max`, and `XAxis.TickInterval` for charts with a numeric X dimension:
+By default, points are evenly spaced, one per category. Give each point its own X value with `XYPoint` to space them by that value:
+
+```csharp
+string svg = ChartBuilder.Create()
+    .Title("Stopping Distance")
+    .Size(700, 400)
+    .XAxis(x => { x.Title = "Speed (km/h)"; x.Min = 0; x.Max = 130; })
+    .YAxis("Distance (m)", min: 0)
+    .AsStatic()
+    .Series(s => s
+        .AddLine("Dry road", new[]
+        {
+            new XYPoint(30, 14), new XYPoint(50, 28), new XYPoint(100, 81), new XYPoint(130, 129)
+        })
+        .AddScatter("Measured", new[] { new XYPoint(42, 25), new XYPoint(88, 70) }))
+    .RenderToSvg();
+```
+
+**Output:** Both series share one axis from 0 to 130. The points at 30 and 50 are close together, and the one at 100 is further away.
+
+`Min`, `Max` and `TickInterval` are optional. Without them the axis covers the data and picks round labels.
+
+**Dates** work the same way and turn the axis into a time axis:
+
+```csharp
+string svg = ChartBuilder.Create()
+    .Title("Meter Readings")
+    .Size(700, 400)
+    .XAxisTime("d MMM yyyy")             // optional: sets the label format
+    .YAxisStartAtZero(false)             // optional: fits the Y axis to the data
+    .AsStatic()
+    .Series(s => s.AddLine("kWh", new[]
+    {
+        new XYPoint(new DateTime(2026, 1, 5),  1204),
+        new XYPoint(new DateTime(2026, 2, 2),  1251),
+        new XYPoint(new DateTime(2026, 4, 20), 1398)
+    }))
+    .RenderToSvg();
+```
+
+For series that only have values, such as candlesticks, give the dates to the axis. Days without data stay empty:
+
+```csharp
+.XAxisTime(new[] { new DateTime(2026, 3, 5), new DateTime(2026, 3, 6), new DateTime(2026, 3, 9) })
+.Series(s => s.AddCandlestick("Price", new[]
+{
+    new OhlcPoint(102, 110, 99, 108), new OhlcPoint(108, 112, 104, 105), new OhlcPoint(105, 107, 96, 98)
+}))
+```
+
+| Method | Spacing | Labels |
+|---|---|---|
+| `XAxisTime` | By the time between points | At round times, such as the start of a month |
+| `XAxisDateTime` | Even | The date of each point |
+
+Good to know:
+
+- **Dates as numbers.** `Min`, `Max`, `PlotBands`, `PlotLines` and annotations take dates in days: `date.ToOADate()`. `TickInterval` is a number of days.
+- **Categories.** A time axis ignores them. On an axis with categories, a numeric X value counts the categories, starting at 0.
+- **Order.** Lines and areas join points in the order given, so sort the data by X first.
+- **Trend lines.** Use `cfg.AutoInsight(ai => ai.TrendLine())`, which follows the X values. `AddLinearRegression` and the other computed overlays work on evenly spaced values.
+
+### Binding Your Own Objects
+
+`Bind` reads the series straight from a list of objects. Any numeric property works, including `decimal`:
+
+```csharp
+record Order(DateTime Day, decimal Total, int Count);
+
+string svg = ChartBuilder.Create()
+    .Title("Orders")
+    .Size(700, 400)
+    .YAxis2(y => y.Title = "Orders")
+    .AsStatic()
+    .Bind(orders, b => b
+        .X(o => o.Day)                   // or .Category(o => o.Name) for labels
+        .AddColumn("Total", o => o.Total)
+        .AddLine("Orders", o => o.Count, cfg => cfg.OnSecondaryAxis()))
+    .RenderToSvg();
+```
+
+### Numeric Labels on Evenly Spaced Points
+
+If the values were sampled at a fixed interval, plain numbers are enough. Set `XAxis.Min`, `XAxis.Max`, and `XAxis.TickInterval` to label the axis:
 
 ```csharp
 .XAxis(x =>
@@ -248,6 +331,16 @@ string svg = ChartBuilder.Create()
 **Output:** Columns scaled against the left axis (0–510+). The margin line floats independently scaled against the right axis (0–50 %). Both axis labels are visible.
 
 Each axis is sized only from its own series. The left axis ignores series bound with `OnSecondaryAxis()`, and with stacking it spans the stack totals. Axis ticks, bars, lines, plot bands and annotations all share the same range.
+
+### Fitting the Y-Axis to the Data
+
+The automatic range includes zero. For large values with small changes, such as a share price between 180 and 200, fit it to the data instead:
+
+```csharp
+.YAxisStartAtZero(false)     // .YAxis2StartAtZero(false) for the right-hand axis
+```
+
+Stacked and waterfall charts always include zero. Avoid this for columns and bars where readers compare lengths, because the lengths are no longer proportional to the values.
 
 ---
 

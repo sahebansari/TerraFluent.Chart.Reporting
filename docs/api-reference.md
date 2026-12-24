@@ -15,6 +15,7 @@ All fluent methods return the builder they were called on, so every call can be 
 
 - [ChartBuilder](#chartbuilder) — the fluent entry point
 - [Series (ChartSeriesBuilder)](#series-chartseriesbuilder) — adding data series
+- [Data binding (BoundSeriesBuilder)](#data-binding-boundseriesbuilder) — reading series from your own objects
 - [SeriesBuilder](#seriesbuilder) — per-series styling
 - [LegendBuilder](#legendbuilder)
 - [TooltipBuilder](#tooltipbuilder)
@@ -99,18 +100,24 @@ These set the fallback type used by the generic `Series(s => s.Add(...))` method
 | `XAxis(string title, params string[] categories)` | Sets X-axis title + category labels. |
 | `XAxisFormat(string format)` | X-axis tick-label format string, e.g. `"{value} kg"`. |
 | `XAxisTickInterval(double interval)` | X-axis tick interval in data units (> 0). |
-| `XAxisDateTime(IEnumerable<DateTime> values, string? format = null)` | Uses a datetime X-axis. Labels are thinned by their rendered width (so long formats such as `"dd-MMM-yyyy"` never overlap), and the axis always ends on the final date. |
+| `XAxisTime(string? format = null)` | Uses a time axis: points are spaced by the time between them, and labels stand at round times. Series with date points ([`XYPoint`](#data-point-types)) do this by themselves; call it to set the label format, e.g. `"d MMM yyyy"`. Throws `FormatException` for an invalid format. |
+| `XAxisTime(IEnumerable<DateTime> values, string? format = null)` | Uses a time axis and gives the date of each data point, for series that only have values. |
+| `XAxisDateTime(IEnumerable<DateTime> values, string? format = null)` | Labels evenly spaced points with dates. Use `XAxisTime` to space them by time. Labels are thinned by their rendered width (so long formats such as `"dd-MMM-yyyy"` never overlap), and the axis always ends on the final date. |
 | `YAxis(Action<Axis> configure)` | Configures the primary Y-axis. |
 | `YAxis(string title, double? min = null, double? max = null)` | Sets Y-axis title + optional bounds. |
 | `YAxisFormat(string format)` | Y-axis tick-label format string. |
 | `YAxisTickInterval(double interval)` | Y-axis tick interval in data units (> 0). |
+| `YAxisStartAtZero(bool startAtZero = true)` | Pass `false` to fit the automatic Y-axis range to the data instead of including zero. Stacked and waterfall charts always include zero. Column and bar lengths are then no longer proportional to their values. |
 | `YAxisLogarithmic()` | Switches the primary Y-axis to a logarithmic scale. |
 | `YAxisInverted(bool inverted = true)` | Inverts the primary Y-axis direction. |
 | `YAxis2(Action<Axis> configure)` | Configures the secondary (right-hand) Y-axis. |
+| `YAxis2StartAtZero(bool startAtZero = true)` | The same for the secondary Y-axis. |
 | `YAxis2Logarithmic()` | Logarithmic scale on the secondary Y-axis. |
 | `YAxis2Inverted(bool inverted = true)` | Inverts the secondary Y-axis. |
 | `GridLines(bool visible = true)` | Shows/hides plot grid lines. |
 | `HideGridLines()` | Hides plot grid lines. |
+
+On a numeric or time X-axis, `XAxis(x => …)` also takes `Min`, `Max`, `TickInterval`, `PlotBands` and `PlotLines` in X values. On a time axis these are dates in days, as `DateTime.ToOADate()` returns them, and `TickInterval` is a number of days. See [Numeric and Time X-Axes](advanced.md#numeric-and-time-x-axes).
 
 ### Plot bands & lines
 
@@ -151,6 +158,7 @@ The label is **shown by default** and links to `https://terrafluent.dev`. Its **
 | Method | Description |
 |---|---|
 | `Series(Action<ChartSeriesBuilder> configure)` | Opens the series scope. See [Series](#series-chartseriesbuilder). |
+| `Bind<T>(IEnumerable<T> items, Action<BoundSeriesBuilder<T>> configure)` | Adds series whose values are read from your own objects. See [Data binding](#data-binding-boundseriesbuilder). |
 | `ClearSeries()` | Removes all series. |
 | `RemoveSeries(string name)` | Removes the first series matching `name`. |
 | `ShowDataLabels()` | Enables data labels on every series. |
@@ -183,13 +191,14 @@ Heatmap, Stream, Sankey and Parliament do not raise clicks.
 | `Annotations(Action<AnnotationBuilder> configure)` | Adds free-form labels/lines/rects/circles. See [AnnotationBuilder](#annotationbuilder). |
 | `RangeSelector(Action<RangeSelectorOptions> configure)` | Adds the interactive navigator strip (Interactive mode). |
 | `SyncGroup(string groupId)` | Joins a synchronised-tooltip group shared by charts on the same page. |
-| `ShowDataTable(int rowHeight = 20, int fontSize = 10)` | Appends a data table of exact values beneath the chart. Covers Line, Spline, Area, Column, Bar and Scatter series, uses each series' `DataLabel` format if it has one, and lists at most 30 rows (a note says how many there are in total). |
+| `ShowDataTable(int rowHeight = 20, int fontSize = 10)` | Appends a data table of exact values beneath the chart. Covers Line, Spline, Area, Column, Bar and Scatter series, uses each series' `DataLabel` format if it has one, has one row per X value on a numeric or time axis, and lists at most 30 rows (a note says how many there are in total). |
 | `ApplyTemplate(IChartTemplate template)` | Applies a preset template, overwriting only the settings it touches. |
 
 ### Accessibility & localization
 
 | Method | Description |
 |---|---|
+| `Id(string id)` | Fixes the `id` of the SVG and the prefix of every id in it, so the same chart renders to the same text every time. Letters, digits, hyphens and underscores, starting with a letter or underscore. Charts on one page need different ids; `Fork()` copies the id. |
 | `AriaLabel(string label)` | Overrides the accessible name (SVG `<title>` / `aria-label`). |
 | `AriaDescription(string description)` | Overrides the accessible description (SVG `<desc>`). |
 | `Culture(CultureInfo culture)` | Sets the culture for every number drawn on the chart (ticks, data labels, tooltips, data table) and the SVG `lang`. |
@@ -203,6 +212,13 @@ Heatmap, Stream, Sankey and Parliament do not raise clicks.
 | `ThrowOnDataQualityErrors()` | `ChartBuilder` | Throws `DataQualityException` on render when an `Error`-severity issue is found. |
 | `AnalyzeDataQuality()` | `DataQualityReport` | Runs quality analysis without rendering. |
 | `GetLastDataQualityReport()` | `DataQualityReport?` | Returns the report from the most recent analysis or render (`null` before the first). |
+
+The report contains one `DataQualityWarning` per finding, with a `Category`. Two categories are about X values, and both have `Warning` severity:
+
+| Category | Meaning |
+|---|---|
+| `MissingXValues` | Points without a usable X value or date. They are left out of the chart. |
+| `UnsortedXValues` | A line, area or similar series goes back to a lower X value. Points are joined in the order given, so the line runs backwards there. |
 
 ### Render / output
 
@@ -240,6 +256,8 @@ Obtained inside `.Series(s => …)`. Each `Add*` method appends one series and r
 
 `null` values in a `double?[]` are treated as gaps (see `NullGap`).
 
+Every method in this table, `AddWaterfall` and the [computed overlays](#computed-overlays) also accept other numeric types, such as `int[]`, `List<decimal>` or `float?[]`.
+
 | Method | Data | Notes |
 |---|---|---|
 | `AddLine(name, data, configure?)` | `double[]` / `double?[]` | Straight-segment line. |
@@ -254,6 +272,27 @@ Obtained inside `.Series(s => …)`. Each `Add*` method appends one series and r
 | `AddStream(name, data, configure?)` | `double[]` / `double?[]` | ThemeRiver stacked band. |
 | `AddPie(name, data, configure?)` | `double[]` / `double?[]` | Pie/donut slices. |
 | `Add(name, data, configure?)` | `double[]` / `double?[]` | Uses the builder's default chart type (`AsX()`). |
+
+### Series with X values (`XYPoint`)
+
+These overloads space the points by their own X value, a number or a date, instead of evenly. Dates turn the X-axis into a time axis.
+
+| Method | Data | Notes |
+|---|---|---|
+| `AddLine(name, points, configure?)` | `IEnumerable<XYPoint>` | Points are joined in the order given. |
+| `AddSpline(name, points, configure?)` | `IEnumerable<XYPoint>` | Smooth curve through the points. |
+| `AddArea(name, points, configure?)` | `IEnumerable<XYPoint>` | Filled area. |
+| `AddColumn(name, points, configure?)` | `IEnumerable<XYPoint>` | Columns are as wide as the smallest distance between two of them allows. |
+| `AddScatter(name, points, configure?)` | `IEnumerable<XYPoint>` | Dots at their X and Y values. |
+
+```csharp
+.Series(s => s.AddLine("Speed", new[]
+{
+    new XYPoint(0, 10), new XYPoint(1, 20), new XYPoint(10, 40)
+}))
+```
+
+Mixing numbers and dates in one `Series(…)` call throws `ArgumentException`. Avoid it across calls too: numbers added in a later call than the dates are read as days.
 
 ### Single-value series
 
@@ -289,6 +328,31 @@ Derive a new series from existing data.
 | `AddLinearRegression(name, sourceData, configure?)` | Least-squares trend line. |
 | `AddMovingAverage(name, sourceData, int period = 3, configure?)` | Simple moving average; first `period − 1` points are `null`. |
 | `AddExponentialSmoothing(name, sourceData, double alpha = 0.3, configure?)` | Exponentially-smoothed series. |
+
+---
+
+## Data binding (BoundSeriesBuilder)
+
+`TerraFluent.Chart.Reporting.Builder.BoundSeriesBuilder<T>`
+
+Obtained inside `.Bind(items, b => …)`. It reads one data point from each object. The objects are read once, in the order they are drawn.
+
+```csharp
+.Bind(orders, b => b
+    .Category(o => o.Month)
+    .AddColumn("Total", o => o.Total)
+    .AddLine("Orders", o => o.Count))
+```
+
+| Method | Description |
+|---|---|
+| `Category(Func<T, string?> label)` | Reads the X-axis labels, or the slice names of a pie. Replaces labels set earlier. |
+| `X(Func<T, DateTime> date)` | Reads the date of each point and uses a time axis. |
+| `X(Func<T, TValue> position)` | Reads a numeric X value for each point. |
+| `AddLine` · `AddSpline` · `AddArea` · `AddColumn` · `AddBar` · `AddScatter` · `AddPie` · `AddRadar` · `AddFunnel` · `AddTreemap` · `AddStream` · `Add` | `(name, value, configure?)`. `value` reads any numeric type; a nullable one leaves gaps. |
+| `AddWaterfall(name, value, isTotal?, configure?)` | `isTotal` marks the total bars. Without it, the first bar is the start and the last one the total. |
+
+`X()` applies to every series added in the same `Bind` call. It works with Line, Spline, Area, Column, Scatter, Waterfall and Stream series; any other type throws `InvalidOperationException`.
 
 ---
 
@@ -449,7 +513,7 @@ Renders in **all** modes (including `Static`), is script/CSS-free, and survives 
 
 ## AnnotationBuilder
 
-`Annotations(a => …)` — coordinates are in data space (category index / axis value).
+`Annotations(a => …)` — coordinates are in data space: a category index or X value, and a Y-axis value. On a time axis, X is a date in days (`date.ToOADate()`).
 
 | Group | Methods |
 |---|---|
@@ -532,7 +596,7 @@ Accessed via `cfg.DonutCenter` on pie/donut and data-ring series.
 `BottomRight` (default) · `BottomLeft` · `TopRight` · `TopLeft`.
 
 ### AxisType
-`Linear` · `Logarithmic` · `DateTime`.
+`Linear` · `Logarithmic` · `DateTime` (date labels on evenly spaced points) · `Time` (points spaced by time).
 
 ### Stacking
 `None` (side-by-side) · `Normal` (cumulative) · `Percent` (100 %).
@@ -635,6 +699,7 @@ Also includes all standard CSS named colours (`Red`, `SteelBlue`, `ForestGreen`,
 
 | Type | Constructor | Purpose |
 |---|---|---|
+| `XYPoint` | `(double x, double? y)` or `(DateTime x, double? y)` | Point with its own X value, for Line, Spline, Area, Column and Scatter. Dates are drawn as given, without time-zone conversion. |
 | `BubblePoint` | `(double x, double y, double z)` | Bubble: position + size. |
 | `HeatmapPoint` | `(int col, int row, double value)` | Heatmap cell. |
 | `RangePoint` | `(double low, double high)` | ColumnRange, AreaRange, Dumbbell, ErrorBar. |
@@ -651,13 +716,25 @@ Also includes all standard CSS named colours (`Red`, `SteelBlue`, `ForestGreen`,
 
 `TerraFluent.Chart.Reporting.Builder.IChartBuilder`
 
-An interface mirroring the full `ChartBuilder` surface. Depend on `IChartBuilder` in your services for testable, decoupled code, and register the concrete builder in DI:
+An interface with most of the `ChartBuilder` methods; the exceptions are listed below. Depend on `IChartBuilder` in your services for testable, decoupled code, and register the concrete builder in DI:
 
 ```csharp
 services.AddScoped<IChartBuilder>(_ => ChartBuilder.Create());
 ```
 
-All chaining, configuration, and render methods listed above are available on the interface. The async render methods (`RenderToStreamAsync`, `RenderToFileAsync`, `RenderToHtmlFileAsync`) are present only on `net6.0` and newer targets.
+These methods from 2.2 are only on `ChartBuilder`. Through the interface, use the setting behind them:
+
+| `ChartBuilder` | Through `IChartBuilder` |
+|---|---|
+| `Id("sales")` | `GetOptions().Id = "sales"` |
+| `YAxisStartAtZero(false)` | `YAxis(y => y.StartAtZero = false)` |
+| `YAxis2StartAtZero(false)` | `YAxis2(y => y.StartAtZero = false)` |
+| `XAxisTime(dates, format)` | `XAxis(x => { x.Type = AxisType.Time; x.DateTimeValues.AddRange(dates); x.DateTimeLabelFormat = format; })` |
+| `Bind(items, …)` | `Series(s => …)` with the values selected by hand |
+
+Also only on `ChartBuilder`: `XAxisDateTime`, `YAxisLogarithmic`, `YAxisInverted`, `YAxis2Logarithmic`, `YAxis2Inverted`, `ShowCredits`, `HideCredits`, `LabelLayout`, `Annotations`, `OnPointClick`, `Responsive`, `RenderToDataUri` and `Clone` (use `Fork`).
+
+All other methods listed above are available on the interface. The async render methods (`RenderToStreamAsync`, `RenderToFileAsync`, `RenderToHtmlFileAsync`) are present only on `net6.0` and newer targets.
 
 ---
 

@@ -33,7 +33,8 @@
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Scatter points evenly spaced | `AddScatter` places points by **category index**, not numeric X | Use `AddBubble` with `BubblePoint(x, y, z)` (use a constant `z` for uniform dots) |
+| Points evenly spaced instead of by X value or date | Plain numbers are placed by **index** | Pass `XYPoint` data, e.g. `new XYPoint(x, y)`, or use `.XAxisTime(dates)` (2.2+). Before 2.2: `AddBubble` with a constant `z` |
+| Line runs backwards | Points are joined in the order given | Sort the data by X first |
 | Series shorter or longer than the axis | `data.Length != categories.Length` | Align the lengths; use `double?[]` with `null` for missing values |
 | Gaps in a line | `null` values | `cfg.NullGap(GapPolicy.Connect)` or `GapPolicy.Zero` |
 | First waterfall bar wrong or invisible | `totals` not given | Pass `totals` with the same length as `data`; `true` marks absolute or total bars |
