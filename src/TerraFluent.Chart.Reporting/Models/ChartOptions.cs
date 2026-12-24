@@ -151,6 +151,44 @@ namespace TerraFluent.Chart.Reporting.Models
         /// </summary>
         public System.Globalization.CultureInfo? DisplayCulture { get; set; }
 
+        private string? _id;
+
+        /// <summary>
+        /// Fixed <c>id</c> of the SVG element, and prefix of every other id in the drawing. <c>null</c>
+        /// (default) numbers charts in the order they are rendered, so the same chart gets different
+        /// ids each time. Set it to make the output the same on every render, for example to cache it
+        /// or compare it. Charts shown on one page need different ids.
+        /// </summary>
+        /// <exception cref="System.ArgumentException">
+        /// The value does not start with a letter or underscore, or contains anything but letters,
+        /// digits, hyphens and underscores (A–Z, a–z, 0–9).
+        /// </exception>
+        public string? Id
+        {
+            get => _id;
+            set
+            {
+                if (value != null && !IsValidId(value))
+                    throw new System.ArgumentException(
+                        "An id must start with a letter or underscore and contain only letters (A-Z, a-z), " +
+                        "digits, hyphens and underscores.", nameof(value));
+                _id = value;
+            }
+        }
+
+        // The id goes unescaped into CSS selectors, url(#…) references and script strings, so only
+        // characters without a meaning in any of them are allowed.
+        private static bool IsValidId(string id)
+        {
+            for (int i = 0; i < id.Length; i++)
+            {
+                char c = id[i];
+                bool letter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
+                if (!letter && !(i > 0 && ((c >= '0' && c <= '9') || c == '-'))) return false;
+            }
+            return id.Length > 0;
+        }
+
         /// <summary>
         /// When <see langword="true"/>, adds <c>dir="rtl"</c> to the SVG root and applies
         /// <c>direction:rtl</c> to all text elements. Use for Arabic, Hebrew, and Farsi content.
@@ -169,6 +207,7 @@ namespace TerraFluent.Chart.Reporting.Models
         {
             var c = new ChartOptions
             {
+                Id              = this.Id,
                 Width           = this.Width,
                 Height          = this.Height,
                 BackgroundColor = this.BackgroundColor,
@@ -288,6 +327,7 @@ namespace TerraFluent.Chart.Reporting.Models
                 foreach (var tl in s.TargetLines)
                     cs.TargetLines.Add(new TargetLineOptions { Value = tl.Value, Label = tl.Label, Color = tl.Color, LineWidth = tl.LineWidth, DashStyle = tl.DashStyle });
                 cs.Data.AddRange(s.Data);
+                cs.XValues.AddRange(s.XValues);
                 cs.WaterfallTotals.AddRange(s.WaterfallTotals);
                 cs.RangeData.AddRange(s.RangeData);
                 cs.BoxPlotData.AddRange(s.BoxPlotData);
@@ -320,8 +360,10 @@ namespace TerraFluent.Chart.Reporting.Models
         {
             dst.Title          = src.Title;
             dst.Type           = src.Type;
+            dst.IsTimeBecauseOfDates = src.IsTimeBecauseOfDates;
             dst.Min            = src.Min;
             dst.Max            = src.Max;
+            dst.StartAtZero    = src.StartAtZero;
             dst.Visible        = src.Visible;
             dst.GridLineVisible = src.GridLineVisible;
             dst.GridLineColor  = src.GridLineColor;

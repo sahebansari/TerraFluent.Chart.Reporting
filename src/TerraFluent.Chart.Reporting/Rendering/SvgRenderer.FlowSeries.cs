@@ -11,7 +11,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
     public partial class SvgRenderer
     {
         private static void AppendDumbbellSeries(StringBuilder sb, Series series, string color,
-            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
+            ChartOptions options, XScale xScale, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
             double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             var pts = series.RangeData;
@@ -19,15 +19,14 @@ namespace TerraFluent.Chart.Reporting.Rendering
             int n = pts.Count;
             bool yLog = IsLog(AxisOf(options, series));
 
-            bool hasCats = options.XAxis.Categories?.Count > 0;
-            int catCount = hasCats ? options.XAxis.Categories!.Count : n;
-            double step = (double)plotWidth / catCount;
+            var at = xScale.Slots(series, n);
+            double step = at.Width;
             double dotR = series.MarkerSize ?? 7;
 
             for (int i = 0; i < n; i++)
             {
-                if (!IsDrawable(pts[i])) continue;
-                double cx   = PaddingLeft + (i + 0.5) * step;
+                if (!IsDrawable(pts[i]) || !at.Has(i)) continue;
+                double cx   = at.Center(i);
                 double ptLo = Math.Min(pts[i].Low, pts[i].High);
                 double ptHi = Math.Max(pts[i].Low, pts[i].High);
 
@@ -37,9 +36,10 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 // Connector
                 sb.AppendLine($"  <line x1=\"{F(cx)}\" y1=\"{F(yHi)}\" x2=\"{F(cx)}\" y2=\"{F(yLo)}\" stroke=\"{Escape(color)}\" stroke-width=\"3\" stroke-opacity=\"0.4\" clip-path=\"url(#{clipId})\"/>");
                 // Low dot (faded)
-                sb.AppendLine($"  <circle cx=\"{F(cx)}\" cy=\"{F(yLo)}\" r=\"{F(dotR)}\" fill=\"{Escape(color)}\" fill-opacity=\"0.4\" clip-path=\"url(#{clipId})\"/>");
+                string clipLo = DotClip(cx, yLo, plotWidth, plotHeight, clipId), clipHi = DotClip(cx, yHi, plotWidth, plotHeight, clipId);
+                sb.AppendLine($"  <circle cx=\"{F(cx)}\" cy=\"{F(yLo)}\" r=\"{F(dotR)}\" fill=\"{Escape(color)}\" fill-opacity=\"0.4\"{clipLo}/>");
                 // High dot (solid)
-                sb.AppendLine($"  <circle cx=\"{F(cx)}\" cy=\"{F(yHi)}\" r=\"{F(dotR)}\" fill=\"{Escape(color)}\" clip-path=\"url(#{clipId})\"/>");
+                sb.AppendLine($"  <circle cx=\"{F(cx)}\" cy=\"{F(yHi)}\" r=\"{F(dotR)}\" fill=\"{Escape(color)}\"{clipHi}/>");
 
                 if (series.DataLabel.Enabled)
                 {
@@ -53,7 +53,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 {
                     double hitH = Math.Max(Math.Abs(yLo - yHi) + dotR * 2, dotR * 4);
                     string range = TooltipRange(ptLo, ptHi, options);
-                    BeginDataPoint(tooltipLayer, options, i, ptHi, series.Name, CategoryLabel(options, i), color, cx, yHi - dotR - 10, range);
+                    BeginDataPoint(tooltipLayer, options, i, ptHi, series.Name, at.Label(i), color, cx, yHi - dotR - 10, range, at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, cx, step, plotHeight);
                     tooltipLayer.AppendLine($"  <rect x=\"{F(cx - step / 2)}\" y=\"{F(Math.Min(yHi, yLo) - dotR)}\" width=\"{F(step)}\" height=\"{F(hitH)}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, cx, yHi - dotR - 10,
@@ -67,7 +67,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
         // ------------------------------------------------------------------ Stream
 
         private static void AppendStreamSeries(StringBuilder sb, Series thisSeries, string color,
-            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
+            ChartOptions options, XScale xScale, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
             string clipId, StringBuilder tooltipLayer)
         {
             var allStream = options.Series.FindAll(s => s.Visible && s.Type == ChartType.Stream);
@@ -106,24 +106,25 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 hi[i] = cumBottom[i] + v;
             }
 
-            bool hasCats = options.XAxis.Categories?.Count > 0;
-            double step = hasCats
-                ? (double)plotWidth / options.XAxis.Categories!.Count
-                : (n > 1 ? (double)plotWidth / (n - 1) : plotWidth);
+            // All layers share the positions of the longest one.
+            var at = xScale.Points(allStream.Find(s => s.Data.Count == n)!, n);
 
             var path = new StringBuilder();
             for (int i = 0; i < n; i++)
             {
-                double cx = hasCats ? PaddingLeft + (i + 0.5) * step : PaddingLeft + i * step;
+                if (!at.Has(i)) continue;
+                double cx = at.Center(i);
                 double yPx = PaddingTop + plotHeight * (1.0 - Frac(hi[i], streamYMin, streamYMax, false));
-                path.Append(i == 0 ? $"M {F(cx)} {F(yPx)}" : $" L {F(cx)} {F(yPx)}");
+                path.Append(path.Length == 0 ? $"M {F(cx)} {F(yPx)}" : $" L {F(cx)} {F(yPx)}");
             }
             for (int i = n - 1; i >= 0; i--)
             {
-                double cx = hasCats ? PaddingLeft + (i + 0.5) * step : PaddingLeft + i * step;
+                if (!at.Has(i)) continue;
+                double cx = at.Center(i);
                 double yPx = PaddingTop + plotHeight * (1.0 - Frac(lo[i], streamYMin, streamYMax, false));
                 path.Append($" L {F(cx)} {F(yPx)}");
             }
+            if (path.Length == 0) return;
             path.Append(" Z");
 
             sb.AppendLine($"  <path clip-path=\"url(#{clipId})\" d=\"{path}\" fill=\"{Escape(color)}\" fill-opacity=\"0.80\"/>");

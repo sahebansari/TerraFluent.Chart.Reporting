@@ -1,4 +1,4 @@
-# API cheatsheet (verified against source, v2.1.1)
+# API cheatsheet (verified against source, v2.2.0)
 
 Every method below exists. **If you need something that isn't here, it probably doesn't exist.** Check `ChartBuilder.GetOptions()` (the raw `ChartOptions` model) before inventing an API.
 
@@ -37,11 +37,14 @@ XAxis(Action<Axis>)                            // Axis { Title, Categories(List)
                                                //        Visible, GridLineVisible, GridLineColor, LabelRotation, Inverted, Type }
 XAxisFormat(string fmt)                        // "{value} kg"
 XAxisTickInterval(double interval)
-XAxisDateTime(IEnumerable<DateTime> values, string? format = null)
+XAxisDateTime(IEnumerable<DateTime> values, string? format = null)   // date labels, points evenly spaced
+XAxisTime(IEnumerable<DateTime> values, string? format = null)       // points spaced by time (2.2+)
+XAxisTime(string? format = null)               // label format for series with date XYPoints (2.2+)
 YAxis(string title, double? min = null, double? max = null)
 YAxis(Action<Axis>)
 YAxisFormat(string fmt)   YAxisTickInterval(double)   YAxisLogarithmic()   YAxisInverted(bool = true)
 YAxis2(Action<Axis>)      YAxis2Logarithmic()         YAxis2Inverted(bool = true)
+YAxisStartAtZero(bool)    YAxis2StartAtZero(bool)     // false = fit the axis to the data (2.2+)
 GridLines(bool = true)    HideGridLines()
 
 // Reference marks (primary Y axis)
@@ -59,6 +62,8 @@ Animate(int ms = 800)   Animation(Action<AnimationBuilder>)   DisableAnimation()
 
 // Series
 Series(Action<ChartSeriesBuilder>)   ClearSeries()   RemoveSeries(string name)   ShowDataLabels()
+Bind(items, b => b.Category(o => o.Name).AddColumn("Total", o => o.Total))   // read from objects (2.2+)
+                                               // b.X(o => o.Date) or b.X(o => o.Number) instead of Category spaces points by X
 
 // Interactive-only
 ShowExportButton(string label = "⬇ SVG")   ShowExportMenu(params string[] formats) // "SVG","PNG","JPEG","PDF"
@@ -69,6 +74,7 @@ LabelLayout(Action<LabelLayoutBuilder>)    Annotations(Action<AnnotationBuilder>
 ShowDataTable(int rowHeight = 20, int fontSize = 10)
 
 // Accessibility & locale
+Id(string)                                     // fixed SVG id: same text on every render (2.2+)
 AriaLabel(string)   AriaDescription(string)   Culture(string name) / Culture(CultureInfo)   RightToLeft(bool = true)
 
 // Data quality
@@ -94,9 +100,11 @@ ChartBuilder.FromJson(string json)           // net6.0+ only
 Every `Add*` returns the series builder, so you can chain calls. The last parameter is always `Action<SeriesBuilder>? configure = null`.
 
 ```text
-// double[] or double?[]  (null = gap)
+// double[] or double?[]  (null = gap); any other numeric type from 2.2
 AddLine  AddSpline  AddArea  AddColumn  AddBar  AddScatter  AddRadar  AddFunnel  AddTreemap  AddStream  AddPie
     (string name, IEnumerable<double> data, configure?)
+AddLine  AddSpline  AddArea  AddColumn  AddScatter
+    (string name, IEnumerable<XYPoint> points, configure?)   // new XYPoint(x, y), x = double or DateTime (2.2+)
 Add(string name, data, configure?)            // uses the AsX() default type
 
 AddGauge(string name, double value, configure?)

@@ -95,7 +95,26 @@ If you omit `totals`, the first bar is treated as an absolute start and the last
 `StackNormal()` / `StackPercent()` apply to stackable types only: **Column**, **Bar**, **Area**, and **Line**. Stacking is ignored for Pie, Scatter, Gauge, etc.
 
 ### Scatter/bubble points look evenly spaced regardless of their X value
-Scatter is **category-indexed** — points are placed by their position in the series, not by a numeric X value. For a true numeric X position with a size dimension, use **Bubble** (`BubblePoint(x, y, z)`).
+Plain numbers are spaced evenly, by their position in the series. Use `XYPoint` to give each point its own X value or date:
+
+```csharp
+.AddScatter("Reps", new[] { new XYPoint(120, 62), new XYPoint(95, 58) })
+```
+
+Lines, splines, areas and columns accept `XYPoint` too. Before 2.2, only **Bubble** charts (`BubblePoint(x, y, z)`) had a numeric X position.
+
+### My line runs backwards
+Points are joined in the order given. Sort the data by X value or date first. `AnalyzeDataQuality()` reports this as `UnsortedXValues`.
+
+### Weekends and missing days take up space, or don't
+`XAxisTime` spaces points by time, so days without data leave a gap. `XAxisDateTime` spaces them evenly and leaves none.
+
+### The same chart renders to different text each time
+Ids are numbered in the order charts are rendered. Set a fixed one to cache or compare the output:
+
+```csharp
+.Id("monthly-sales")   // charts on one page need different ids
+```
 
 ### Values render with the wrong decimal/grouping format
 Number formatting follows the chart culture. Set it explicitly:
@@ -118,6 +137,10 @@ This applies to every number drawn on the chart: axis ticks, data labels, toolti
 | `ArgumentOutOfRangeException` on `FillOpacity` | Value outside `0.0`–`1.0` | Clamp to that range. |
 | `ArgumentOutOfRangeException` on `MarkerSize` | Size ≤ 0 | Pass a positive radius. |
 | `ArgumentException` on `XAxisFormat` | Empty/whitespace format | Provide a non-empty format string. |
+| `FormatException` on `XAxisTime` | Invalid .NET date format | Use a valid format, e.g. `"d MMM yyyy"`. |
+| `ArgumentException`: "puts numbers and dates on the same X axis" | `XYPoint` data mixes numbers and dates, or dates are combined with a bubble series | Use one of them for all points. |
+| `ArgumentException` on `Id` | Id starts with a digit or contains other characters | Use letters, digits, `-` and `_`, starting with a letter or `_`. |
+| `InvalidOperationException` on `Bind` | `X()` used with a type that has no X axis, such as Bar or Pie | Leave out `X()`, or bind that series separately. |
 | `ArgumentException` on `ChartTheme.Custom(colors: [])` | Empty palette array | Provide at least one colour, or pass `null`. |
 | `DirectoryNotFoundException` on `RenderToFile` | Target folder doesn't exist | Create the directory first. |
 | `DataQualityException` on render | `ThrowOnDataQualityErrors()` + an `Error` finding | Inspect `GetLastDataQualityReport()` and fix the data, or remove the guard. |

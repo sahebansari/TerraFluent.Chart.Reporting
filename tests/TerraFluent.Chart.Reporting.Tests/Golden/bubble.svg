@@ -1,6 +1,6 @@
 <svg id="pc-0" xmlns="http://www.w3.org/2000/svg" width="560" height="340" viewBox="0 0 560 340" role="img" aria-labelledby="pc-0-title" aria-describedby="pc-0-desc">
   <title id="pc-0-title">bubble</title>
-  <desc id="pc-0-desc">bubble — Series: A, B.</desc>
+  <desc id="pc-0-desc">bubble — Series: A, B. X axis from 10 to 40.</desc>
   <style>
     #pc-0 text           { font-family: Inter, 'Segoe UI', Arial, sans-serif; }
     #pc-0 .chart-title   { font: bold 16px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }
@@ -34,11 +34,11 @@
   <text class="axis-label" x="377.3" y="260.0" text-anchor="middle" fill="#333333">30</text>
   <text class="axis-label" x="528.0" y="260.0" text-anchor="middle" fill="#333333">40</text>
   <line class="axis-line" x1="76" y1="244" x2="528" y2="244"/>
-  <circle clip-path="url(#pc-0-clip)" cx="76.0" cy="171.6" r="7.3" fill="#7CB5EC" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="302.0" cy="117.3" r="9.2" fill="#7CB5EC" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="528.0" cy="142.7" r="12.2" fill="#7CB5EC" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="151.3" cy="92.0" r="10.3" fill="#F7A35C" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="422.5" cy="193.3" r="8.5" fill="#F7A35C" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="76.0" cy="171.6" r="7.3" fill="#7CB5EC" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="302.0" cy="117.3" r="9.2" fill="#7CB5EC" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="528.0" cy="142.7" r="12.2" fill="#7CB5EC" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="151.3" cy="92.0" r="10.3" fill="#F7A35C" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="422.5" cy="193.3" r="8.5" fill="#F7A35C" fill-opacity="0.7" stroke="#FFFFFF" stroke-width="1.5"/>
   <rect x="264.8" y="282.0" width="12" height="12" rx="2" fill="#7CB5EC"/>
   <text class="legend-label" x="282.8" y="292.0" fill="#333333">A</text>
   <rect x="302.0" y="282.0" width="12" height="12" rx="2" fill="#F7A35C"/>

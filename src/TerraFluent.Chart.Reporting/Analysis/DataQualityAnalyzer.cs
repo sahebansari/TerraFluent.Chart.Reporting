@@ -46,6 +46,7 @@ namespace TerraFluent.Chart.Reporting.Analysis
             {
                 CheckEmptyDataset(series, warnings);
                 CheckMissingValues(series, warnings);
+                CheckXValues(series, options, warnings);
                 CheckNegativePieValues(series, warnings);
                 CheckInvalidPercentages(series, options, warnings);
                 CheckSkewedDistribution(series, warnings);
@@ -81,6 +82,7 @@ namespace TerraFluent.Chart.Reporting.Analysis
             // Date labels are formatted from distinct dates and may well read the same ("Jan 2026" for
             // each day of a month). Repeated dates are reported by CheckBrokenDateSequence.
             if (options.XAxis.Type == AxisType.DateTime && options.XAxis.DateTimeValues?.Count > 0) return;
+            if (options.XAxis.Type == AxisType.Time) return; // categories are not drawn
 
             var seen  = new HashSet<string>(StringComparer.Ordinal);
             var dupes = new List<string>();
@@ -153,6 +155,69 @@ namespace TerraFluent.Chart.Reporting.Analysis
                     "The time axis may render incorrectly.",
                     null));
             }
+        }
+
+        // ── Check 4b : X values of points ────────────────────────────────────────
+
+        private static void CheckXValues(Series series, ChartOptions options, List<DataQualityWarning> warnings)
+        {
+            bool joined;
+            switch (series.Type)
+            {
+                case ChartType.Line:
+                case ChartType.Spline:
+                case ChartType.Area:
+                case ChartType.AreaRange:
+                case ChartType.Stream:      joined = true; break;
+                case ChartType.Scatter:
+                case ChartType.Column:
+                case ChartType.Waterfall:
+                case ChartType.ColumnRange:
+                case ChartType.ErrorBar:
+                case ChartType.Dumbbell:
+                case ChartType.BoxPlot:
+                case ChartType.Candlestick:
+                case ChartType.Ohlc:        joined = false; break;
+                default: return; // no X axis, or X values of their own kind
+            }
+
+            int points = OwnPointCount(series) ?? series.Data.Count;
+            bool ownX  = series.XValues.Count > 0;
+            if (!ownX && options.XAxis.Type != AxisType.Time) return;
+
+            int missing = 0, unsorted = 0;
+            if (ownX)
+            {
+                double last = double.NegativeInfinity;
+                for (int i = 0; i < points; i++)
+                {
+                    double x = i < series.XValues.Count ? series.XValues[i] : double.NaN;
+                    if (double.IsNaN(x) || double.IsInfinity(x)) { missing++; continue; }
+                    if (x < last) unsorted++;
+                    last = x;
+                }
+            }
+            else
+            {
+                // Dates come from the axis; their order is checked by CheckBrokenDateSequence.
+                missing = Math.Max(0, points - options.XAxis.DateTimeValues.Count);
+            }
+
+            if (missing > 0)
+                warnings.Add(new DataQualityWarning(
+                    WarningSeverity.Warning,
+                    "MissingXValues",
+                    $"Series '{Esc(series.Name)}' has {missing} point(s) without a usable X value or date. " +
+                    "They are left out of the chart.",
+                    series.Name));
+
+            if (joined && unsorted > 0)
+                warnings.Add(new DataQualityWarning(
+                    WarningSeverity.Warning,
+                    "UnsortedXValues",
+                    $"Series '{Esc(series.Name)}' goes back to a lower X value {unsorted} time(s). " +
+                    "Points are joined in the order given, so the line runs backwards there.",
+                    series.Name));
         }
 
         // ── Check 5 : Invalid percentages ────────────────────────────────────────

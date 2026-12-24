@@ -57,21 +57,42 @@ namespace TerraFluent.Chart.Reporting.Rendering
             return lines;
         }
 
+        /// <summary>Leftmost and rightmost pixel of the points that have a value.</summary>
+        private static (double From, double To) PixelRange(List<double?> data, XPositions at)
+        {
+            double from = double.MaxValue, to = double.MinValue;
+            for (int i = 0; i < data.Count; i++)
+            {
+                if (!data[i].HasValue) continue;
+                from = Math.Min(from, at.Center(i));
+                to   = Math.Max(to, at.Center(i));
+            }
+            return (from, to);
+        }
+
         private static void AppendAutoInsightOverlays(
             StringBuilder sb, Series series, string seriesColor,
             ChartOptions options, int plotWidth, int plotHeight,
-            double yMin, double yMax, double step, string clipId)
+            double yMin, double yMax, XPositions at, string clipId)
         {
             var ai   = series.AutoInsight!;
             var data = series.Data;
             if (data.Count < 2) return;
 
-            bool   hasCats = options.XAxis.Categories?.Count > 0;
-            double xOffset = hasCats ? step / 2.0 : 0.0;
+            // Points placed by X value: leave out those without one, as the line does.
+            bool byX = at.IsByX;
+            if (byX)
+            {
+                var drawn = new List<double?>(data.Count);
+                for (int i = 0; i < data.Count; i++) drawn.Add(at.Has(i) ? data[i] : null);
+                if (!drawn.Exists(v => v.HasValue)) return;
+                data = drawn;
+            }
+
             bool   yLog    = IsLog(AxisOf(options, series));
 
             // Coordinate helpers — mirror the same transform used by AppendLineSeries.
-            double Px(int i) => PaddingLeft + xOffset + i * step;
+            double Px(int i) => at.Center(i);
             double Py(double v) =>
                 PaddingTop + plotHeight - Frac(v, yMin, yMax, yLog) * plotHeight;
 
@@ -93,6 +114,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     while (bandLast > bandFirst  && !data[bandLast].HasValue)  bandLast--;
                     double x1 = Px(bandFirst);
                     double x2 = Px(bandLast);
+                    if (byX) (x1, x2) = PixelRange(data, at);
                     sb.AppendLine($"  <rect clip-path=\"url(#{clipId})\" x=\"{F(x1)}\" y=\"{F(rectTop)}\" width=\"{F(x2 - x1)}\" height=\"{F(rectH)}\" fill=\"{Escape(bandFill)}\" fill-opacity=\"0.12\" stroke=\"{Escape(bandFill)}\" stroke-opacity=\"0.25\" stroke-width=\"1\"/>");
                 }
             }
@@ -100,12 +122,21 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // ── 2. Trend line ──────────────────────────────────────────────────────────
             if (ai.ShowTrendLine)
             {
-                var (slope, intercept) = SeriesAnalyzer.LinearRegression(data);
-                double v0 = intercept;
-                double v1 = slope * (data.Count - 1) + intercept;
-                double tx0 = Px(0);
+                double tx0 = Px(0), tx1 = Px(data.Count - 1);
+                double v0, v1;
+                if (byX)
+                {
+                    // Fitted over pixels, which are linear in X and keep dates clear of rounding errors.
+                    (tx0, tx1) = PixelRange(data, at);
+                    var (slope, intercept) = SeriesAnalyzer.LinearRegression(data, Px);
+                    (v0, v1) = (slope * tx0 + intercept, slope * tx1 + intercept);
+                }
+                else
+                {
+                    var (slope, intercept) = SeriesAnalyzer.LinearRegression(data);
+                    (v0, v1) = (intercept, slope * (data.Count - 1) + intercept);
+                }
                 double ty0 = Py(v0);
-                double tx1 = Px(data.Count - 1);
                 double ty1 = Py(v1);
                 sb.AppendLine($"  <line clip-path=\"url(#{clipId})\" x1=\"{F(tx0)}\" y1=\"{F(ty0)}\" x2=\"{F(tx1)}\" y2=\"{F(ty1)}\" stroke=\"{Escape(ai.TrendLineColor ?? options.Theme.TextColor)}\" stroke-width=\"1.5\" stroke-dasharray=\"6,3\" stroke-linecap=\"round\"/>");
             }
@@ -119,7 +150,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 bool      maFirst   = true;
                 for (int i = 0; i < ma.Length; i++)
                 {
-                    if (!ma[i].HasValue) continue;
+                    if (!ma[i].HasValue || !at.Has(i)) continue;
                     double mpx = Px(i);
                     double mpy = Py(ma[i]!.Value);
                     if (maFirst) { maPts.Append($"M{F(mpx)},{F(mpy)}");  maFirst = false; }
@@ -193,7 +224,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // ── 5. Narrative summary ──────────────────────────────────────────────────
             if (ai.ShowNarrativeSummary)
             {
-                var (slope2, _)        = SeriesAnalyzer.LinearRegression(data);
+                double slope2 = SeriesAnalyzer.LinearRegression(data).slope;
+                if (byX)
+                {
+                    // The change over the whole range, stated per point like the index-based slope.
+                    var (from, to) = PixelRange(data, at);
+                    slope2 = SeriesAnalyzer.LinearRegression(data, Px).slope * (to - from) / (data.Count - 1);
+                }
                 var (mean2, sd2, _, _) = SeriesAnalyzer.StdDevBands(data, ai.AnomalyBandsSigma);
                 int anomalies = ai.ShowAnomalyBands
                     ? SeriesAnalyzer.CountAnomalies(data, mean2, sd2, ai.AnomalyBandsSigma)
@@ -591,10 +628,14 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     var p1 = pts[i];
                     var p2 = pts[i + 1];
                     var p3 = i + 2 < pts.Count ? pts[i + 2] : pts[i + 1];
-                    double cp1x = p1.x + (p2.x - p0.x) / 6.0;
-                    double cp1y = p1.y + (p2.y - p0.y) / 6.0;
-                    double cp2x = p2.x - (p3.x - p1.x) / 6.0;
-                    double cp2y = p2.y - (p3.y - p1.y) / 6.0;
+                    // Next to a wide gap the control points would overshoot a narrow one and make the
+                    // curve run backwards, so each stays within its third of the segment.
+                    double k1 = ControlScale(p2.x - p1.x, p2.x - p0.x);
+                    double k2 = ControlScale(p2.x - p1.x, p3.x - p1.x);
+                    double cp1x = p1.x + (p2.x - p0.x) / 6.0 * k1;
+                    double cp1y = p1.y + (p2.y - p0.y) / 6.0 * k1;
+                    double cp2x = p2.x - (p3.x - p1.x) / 6.0 * k2;
+                    double cp2y = p2.y - (p3.y - p1.y) / 6.0 * k2;
                     AppendXY(sb.Append(" C"), cp1x, cp1y);
                     AppendXY(sb.Append(' '),  cp2x, cp2y);
                     AppendXY(sb.Append(' '),  p2.x, p2.y);
@@ -602,6 +643,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
             }
             return sb.ToString();
         }
+
+        /// <summary>
+        /// Factor (at most 1) that keeps a spline's control point within a third of its segment, given the
+        /// width of the segment and of the span its tangent is taken from. Evenly spaced points give 1.
+        /// </summary>
+        private static double ControlScale(double segment, double span)
+            => segment >= 0 && span > 0 && 2 * segment < span * (1 - 1e-9) ? 2 * segment / span : 1;
 
         /// <summary>
         /// Maps an <see cref="Easing"/> value to SMIL <c>calcMode</c>/<c>keySplines</c> attributes.

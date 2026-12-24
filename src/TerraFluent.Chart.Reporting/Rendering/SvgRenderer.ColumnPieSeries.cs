@@ -11,7 +11,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
     public partial class SvgRenderer
     {
         private static void AppendColumnSeries(StringBuilder sb, Series series, string color,
-            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
+            ChartOptions options, XScale xScale, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
             double yMin, double yMax, string clipId, StringBuilder tooltipLayer,
             string? fillPaint = null)
         {
@@ -34,9 +34,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 }
             }
 
-            bool hasCats = options.XAxis.Categories?.Count > 0;
-            int catCount = hasCats ? options.XAxis.Categories!.Count : n;
-            double groupWidth = (double)plotWidth / catCount;
+            var at = xScale.Slots(series, n);
+            double groupWidth = at.Width;
             int colGroupCount = Math.Max(colSeriesCount, 1);
             double barWidth = Math.Min(groupWidth * 0.8 / colGroupCount, MaxBarThickness);
             double barPadding = (groupWidth - barWidth * colGroupCount) / 2.0;
@@ -54,12 +53,12 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
             for (int i = 0; i < n; i++)
             {
-                if (series.Data[i] is null) continue;
+                if (series.Data[i] is null || !at.Has(i)) continue;
                 double v = series.Data[i]!.Value;
                 double vFrac    = BarFrac(v, yMin, yMax, yLog);
                 double zeroFrac = BaselineFrac(yMin, yMax, yLog);
                 double barH = Math.Abs((vFrac - zeroFrac) * plotHeight);
-                double x = PaddingLeft + groupWidth * i + barPadding + barWidth * colSeriesIndex;
+                double x = at.Left(i) + barPadding + barWidth * colSeriesIndex;
                 double y = PaddingTop + plotHeight - Math.Max(vFrac, zeroFrac) * plotHeight;
 
                 // Plain group — tooltip hit-area lives in tooltipLayer, not here
@@ -98,8 +97,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 // Tooltip hit-area group goes to overlay so it's always on top
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    BeginDataPoint(tooltipLayer, options, i, v, series.Name, CategoryLabel(options, i), pointColor, x + barWidth / 2, y - 10);
-                    AppendHoverBandV(tooltipLayer, options, PaddingLeft + groupWidth * i + groupWidth / 2.0, groupWidth, plotHeight);
+                    BeginDataPoint(tooltipLayer, options, i, v, series.Name, at.Label(i), pointColor, x + barWidth / 2, y - 10, extraAttr: at.Attribute(i));
+                    AppendHoverBandV(tooltipLayer, options, at.Center(i), groupWidth, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(x)}\" y=\"{F(y)}\" width=\"{F(barWidth)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, x + barWidth / 2, y - 10, series.Name, v, svgWidth, svgHeight, options,
                         pointColor, PaddingTop, PaddingTop + plotHeight);
@@ -296,8 +295,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
         }
 
         private static void AppendStackedAreaSeries(StringBuilder sb, Series series, int si,
-            string color, ChartOptions options, int svgWidth, int svgHeight,
-            int plotWidth, int plotHeight, double yMin, double yMax, double step, string clipId, StringBuilder tooltipLayer)
+            string color, ChartOptions options, XScale xScale, int svgWidth, int svgHeight,
+            int plotWidth, int plotHeight, double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             int n = series.Data.Count;
             if (n == 0) return;
@@ -305,18 +304,17 @@ namespace TerraFluent.Chart.Reporting.Rendering
             bool log = IsLog(AxisOf(options, series));
             var segments = StackSegments(options, series);
 
-            bool hasCats = options.XAxis.Categories?.Count > 0;
-            double xOff  = hasCats ? step / 2.0 : 0;
+            var at = xScale.Points(series, n);
 
             var upper = new List<(double x, double y, double val, int index)>();
             var lower = new List<(double x, double y)>();
 
             for (int i = 0; i < n; i++)
             {
-                if (segments[i] is null) continue;
+                if (segments[i] is null || !at.Has(i)) continue;
                 var (baseV, v) = segments[i]!.Value;
 
-                double px      = PaddingLeft + xOff + i * step;
+                double px      = at.Center(i);
                 double upperY  = PaddingTop + plotHeight - BarFrac(baseV + v, yMin, yMax, log) * plotHeight;
                 double lowerY  = PaddingTop + plotHeight - BarFrac(baseV,     yMin, yMax, log) * plotHeight;
                 upper.Add((px, upperY, v, i));
@@ -360,7 +358,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double stackedAreaPB = PaddingTop + plotHeight;
             foreach (var (px, py, val, i) in upper)
             {
-                AppendDataPoint(sb, tooltipLayer, px, py, color, series.Name, val, svgWidth, svgHeight, options, series.MarkerEnabled, areaMarkerR, options.ResolvedBackgroundColor, PaddingTop, stackedAreaPB, i, CategoryLabel(options, i), series.MarkerSymbol, rawValue: series.Data[i]);
+                AppendDataPoint(sb, tooltipLayer, px, py, color, series.Name, val, svgWidth, svgHeight, options, series.MarkerEnabled, areaMarkerR, options.ResolvedBackgroundColor, PaddingTop, stackedAreaPB, i, at.Label(i), series.MarkerSymbol, rawValue: series.Data[i], xAttr: at.Attribute(i));
             }
         }
 
@@ -394,7 +392,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
         }
 
         private static void AppendWaterfallSeries(StringBuilder sb, Series series, string color,
-            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
+            ChartOptions options, XScale xScale, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
             double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             int n = series.Data.Count;
@@ -403,9 +401,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
             bool log = IsLog(AxisOf(options, series));
             bool[] totals = WaterfallTotalFlags(series);
 
-            bool hasCats  = options.XAxis.Categories?.Count > 0;
-            int catCount  = hasCats ? options.XAxis.Categories!.Count : n;
-            double groupW = (double)plotWidth / catCount;
+            var at = xScale.Slots(series, n);
+            double groupW = at.Width;
             double barPad = groupW * 0.15;
             double barW   = groupW - barPad * 2;
 
@@ -418,6 +415,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
             double cumulative = 0;
             double prevEndPx  = PaddingTop + plotHeight; // running total after the previous bar
+            double prevRight  = double.NaN;              // where that bar's slot ends
 
             for (int i = 0; i < n; i++)
             {
@@ -427,18 +425,28 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 double from = totals[i] ? 0 : cumulative;
                 double to   = totals[i] ? cumulative : cumulative + v;
 
-                double x     = PaddingLeft + groupW * i + barPad;
                 double yFrom = PaddingTop + plotHeight - BarFrac(from, yMin, yMax, log) * plotHeight;
                 double yTo   = PaddingTop + plotHeight - BarFrac(to,   yMin, yMax, log) * plotHeight;
                 double bH    = Math.Abs(yTo - yFrom);
                 double yRect = Math.Min(yFrom, yTo);
+
+                if (!at.Has(i))
+                {
+                    // Nowhere to draw it, but the running total includes it.
+                    prevEndPx = yTo;
+                    if (!totals[i]) cumulative += v;
+                    continue;
+                }
+                double x = at.Left(i) + barPad;
 
                 string barColor = totals[i] ? color : (v >= 0 ? colorIncr : colorDecr);
 
                 // Connector line at the running total the previous bar ended on
                 if (i > 0)
                 {
-                    sb.AppendLine($"  <line x1=\"{F(x - barPad)}\" y1=\"{F(prevEndPx)}\" x2=\"{F(x + barW + barPad)}\" y2=\"{F(prevEndPx)}\" stroke=\"{Escape(options.Theme.GridLineColor)}\" stroke-width=\"1\" stroke-dasharray=\"2,2\"/>");
+                    // Points placed by X can be further apart than one slot; the line spans the distance.
+                    double lineX = xScale.IsContinuous && prevRight < x - barPad ? prevRight : x - barPad;
+                    sb.AppendLine($"  <line x1=\"{F(lineX)}\" y1=\"{F(prevEndPx)}\" x2=\"{F(x + barW + barPad)}\" y2=\"{F(prevEndPx)}\" stroke=\"{Escape(options.Theme.GridLineColor)}\" stroke-width=\"1\" stroke-dasharray=\"2,2\"/>");
                 }
 
                 sb.AppendLine($"  <g>");
@@ -458,14 +466,15 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    BeginDataPoint(tooltipLayer, options, i, v, series.Name, CategoryLabel(options, i), barColor, x + barW / 2, yRect - 8);
-                    AppendHoverBandV(tooltipLayer, options, PaddingLeft + groupW * i + groupW / 2.0, groupW, plotHeight);
+                    BeginDataPoint(tooltipLayer, options, i, v, series.Name, at.Label(i), barColor, x + barW / 2, yRect - 8, extraAttr: at.Attribute(i));
+                    AppendHoverBandV(tooltipLayer, options, at.Center(i), groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(x)}\" y=\"{F(yRect)}\" width=\"{F(barW)}\" height=\"{F(bH)}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, x + barW / 2, yRect - 8, series.Name, v, svgWidth, svgHeight, options, barColor);
                     tooltipLayer.AppendLine($"  </g>");
                 }
 
                 prevEndPx = yTo;
+                prevRight = x + barW + barPad;
                 if (!totals[i]) cumulative += v;
             }
         }

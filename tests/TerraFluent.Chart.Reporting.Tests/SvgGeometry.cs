@@ -47,6 +47,11 @@ internal sealed class SvgGeometry
     /// <summary>Numeric tick labels under the plot, with their X pixel.</summary>
     internal List<Tick> BottomTicks => Ticks("middle", "x", offset: 0, t => Num(t, "y") > Plot.Bottom);
 
+    /// <summary>Every label under the plot with the X pixel it is centred on, whatever it says.</summary>
+    internal List<(string Text, double X)> BottomLabels =>
+        Texts("axis-label").Where(t => Num(t, "y") > Plot.Bottom && Num(t, "x") >= Plot.X - 1)
+            .Select(t => (t.Value, Num(t, "x"))).ToList();
+
     private List<Tick> Ticks(string anchor, string coordinate, double offset, Func<XElement, bool> where)
     {
         var ticks = new List<Tick>();
@@ -72,9 +77,14 @@ internal sealed class SvgGeometry
 
     // ── Marks ─────────────────────────────────────────────────────────────────
 
-    /// <summary>Series circles (bubbles, annotation circles): everything clipped to the plot.</summary>
+    /// <summary>Bubbles, and circles clipped to the plot such as annotations.</summary>
     internal List<(double Cx, double Cy, double R)> Circles =>
-        Clipped("circle").Select(c => (Num(c, "cx"), Num(c, "cy"), Num(c, "r"))).ToList();
+        _root.Descendants(Svg + "circle")
+            .Where(c => c.Attribute("clip-path") != null || (string?)c.Attribute("fill-opacity") == "0.7").Select(c => (Num(c, "cx"), Num(c, "cy"), Num(c, "r"))).ToList();
+
+    /// <summary>Every circle of the drawing, clipped to the plot or not: dots, bubbles, line markers.</summary>
+    internal List<(double Cx, double Cy, double R)> Dots =>
+        _root.Descendants(Svg + "circle").Select(c => (Num(c, "cx"), Num(c, "cy"), Num(c, "r"))).ToList();
 
     /// <summary>
     /// Bar-like marks (columns, bars, ranges) in drawing order. A segment with rounded corners is

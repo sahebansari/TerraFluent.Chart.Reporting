@@ -18,11 +18,11 @@ namespace TerraFluent.Chart.Reporting.Analysis
         /// and returns the <c>(slope, intercept)</c> of the best-fit line.
         /// Returns <c>(0, mean)</c> when there are fewer than 2 valid points.
         /// </summary>
-        internal static (double slope, double intercept) LinearRegression(List<double?> data)
+        internal static (double slope, double intercept) LinearRegression(List<double?> data, Func<int, double>? position = null)
         {
             var pts = new List<(double x, double y)>(data.Count);
             for (int i = 0; i < data.Count; i++)
-                if (data[i].HasValue) pts.Add((i, data[i]!.Value));
+                if (data[i].HasValue) pts.Add((position is null ? i : position(i), data[i]!.Value));
 
             if (pts.Count < 2)
                 return (0, pts.Count == 1 ? pts[0].y : 0);

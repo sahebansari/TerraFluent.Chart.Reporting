@@ -11,12 +11,11 @@ namespace TerraFluent.Chart.Reporting.Rendering
     public partial class SvgRenderer
     {
         private static void AppendLineSeries(StringBuilder sb, Series series, string color,
-            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
-            double yMin, double yMax, double step, string clipId, StringBuilder tooltipLayer,
+            ChartOptions options, XScale xScale, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
+            double yMin, double yMax, string clipId, StringBuilder tooltipLayer,
             string? rsPathId = null)
         {
-            bool hasCats = options.XAxis.Categories?.Count > 0;
-            double xOffset = hasCats ? step / 2.0 : (series.Data.Count == 1 ? plotWidth / 2.0 : 0);
+            var at = xScale.Points(series, series.Data.Count);
 
             // Collect points, splitting into contiguous segments at null values so a gap in
             // the data breaks the line rather than being bridged by a misleading straight
@@ -28,6 +27,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             var current  = new List<(double x, double y, double value)>();
             for (int i = 0; i < series.Data.Count; i++)
             {
+                if (!at.Has(i)) continue;
                 double? rawVal = series.Data[i];
                 if (rawVal is null)
                 {
@@ -44,7 +44,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     }
                 }
                 double v = rawVal!.Value;
-                double px = PaddingLeft + xOffset + i * step;
+                double px = at.Center(i);
                 double py = PaddingTop + plotHeight - Frac(v, yMin, yMax, yLog) * plotHeight;
                 current.Add((px, py, v));
                 points.Add((px, py, v, i));
@@ -137,10 +137,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 ? ApplyAlpha(options.Theme.TextColor, 0.10) : null;
             foreach (var (px, py, value, idx) in points)
             {
-                string xLbl = options.XAxis.Categories?.Count > idx ? options.XAxis.Categories[idx] : idx.ToString(CultureInfo.InvariantCulture);
                 string markerColor = zoned ? ZoneColorFor(series.Zones, value, color) : color;
                 if (series.MarkerEnabled) RegisterMarkerObstacle(px, py, lineMarkerR);
-                AppendDataPoint(sb, tooltipLayer, px, py, markerColor, series.Name, value, svgWidth, svgHeight, options, series.MarkerEnabled, lineMarkerR, options.ResolvedBackgroundColor, PaddingTop, linePlotBottom, idx, xLbl, series.MarkerSymbol, suppressVisibleMarker: isRsMode, rsGroupId: rsOrigId, hollowMarker: options.Theme.ModernStyle, bandWidth: step, bandFill: lineBand);
+                AppendDataPoint(sb, tooltipLayer, px, py, markerColor, series.Name, value, svgWidth, svgHeight, options, series.MarkerEnabled, lineMarkerR, options.ResolvedBackgroundColor, PaddingTop, linePlotBottom, idx, at.Label(idx), series.MarkerSymbol, suppressVisibleMarker: isRsMode, rsGroupId: rsOrigId, hollowMarker: options.Theme.ModernStyle, xAttr: at.Attribute(idx), bandWidth: at.Width, bandFill: lineBand);
                 if (series.DataLabel.Enabled)
                     AppendMovableDataLabel(sb, px, py, py - 10 + series.DataLabel.VerticalOffset.GetValueOrDefault(), lineMarkerR,
                         FormatDataLabel(value, series.DataLabel.FormatString, options.DisplayCulture),
@@ -148,16 +147,15 @@ namespace TerraFluent.Chart.Reporting.Rendering
             }
 
             if (series.AutoInsight != null)
-                AppendAutoInsightOverlays(sb, series, color, options, plotWidth, plotHeight, yMin, yMax, step, clipId);
+                AppendAutoInsightOverlays(sb, series, color, options, plotWidth, plotHeight, yMin, yMax, at, clipId);
         }
 
         private static void AppendAreaSeries(StringBuilder sb, Series series, string color,
-            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
-            double yMin, double yMax, double step, string clipId, StringBuilder tooltipLayer,
+            ChartOptions options, XScale xScale, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
+            double yMin, double yMax, string clipId, StringBuilder tooltipLayer,
             string? fillPaint = null)
         {
-            bool hasCats = options.XAxis.Categories?.Count > 0;
-            double xOffset = hasCats ? step / 2.0 : (series.Data.Count == 1 ? plotWidth / 2.0 : 0);
+            var at = xScale.Points(series, series.Data.Count);
             // Fill down to the plot bottom, or up to zero at the top when the axis is inverted.
             bool zeroAtTop = yMin > yMax && yMax <= 0;
             double baseY = zeroAtTop ? PaddingTop : PaddingTop + plotHeight;
@@ -187,6 +185,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             var current  = new List<(double x, double y, double value)>();
             for (int i = 0; i < series.Data.Count; i++)
             {
+                if (!at.Has(i)) continue;
                 double? rawVal = series.Data[i];
                 if (rawVal is null)
                 {
@@ -203,7 +202,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     }
                 }
                 double v = rawVal!.Value;
-                double px = PaddingLeft + xOffset + i * step;
+                double px = at.Center(i);
                 double py = PaddingTop + plotHeight - Frac(v, yMin, yMax, yLog) * plotHeight;
                 current.Add((px, py, v));
                 points.Add((px, py, v, i));
@@ -256,12 +255,11 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 ? ApplyAlpha(options.Theme.TextColor, 0.10) : null;
             foreach (var (px, py, value, idx) in points)
             {
-                string xLbl = options.XAxis.Categories?.Count > idx ? options.XAxis.Categories[idx] : idx.ToString(CultureInfo.InvariantCulture);
-                AppendDataPoint(sb, tooltipLayer, px, py, color, series.Name, value, svgWidth, svgHeight, options, series.MarkerEnabled, nonStackedAreaMarkerR, options.ResolvedBackgroundColor, PaddingTop, areaPB, idx, xLbl, series.MarkerSymbol, bandWidth: step, bandFill: areaBand);
+                AppendDataPoint(sb, tooltipLayer, px, py, color, series.Name, value, svgWidth, svgHeight, options, series.MarkerEnabled, nonStackedAreaMarkerR, options.ResolvedBackgroundColor, PaddingTop, areaPB, idx, at.Label(idx), series.MarkerSymbol, xAttr: at.Attribute(idx), bandWidth: at.Width, bandFill: areaBand);
             }
 
             if (series.AutoInsight != null)
-                AppendAutoInsightOverlays(sb, series, color, options, plotWidth, plotHeight, yMin, yMax, step, clipId);
+                AppendAutoInsightOverlays(sb, series, color, options, plotWidth, plotHeight, yMin, yMax, at, clipId);
         }
 
     }

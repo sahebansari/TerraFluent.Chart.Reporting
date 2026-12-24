@@ -10,7 +10,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 {
     public partial class SvgRenderer
     {
-        private static void AppendInteractiveScript(StringBuilder sb, ChartOptions options, string svgId,
+        private static void AppendInteractiveScript(StringBuilder sb, ChartOptions options, XScale xScale, string svgId,
             int plotWidth = 0, int plotHeight = 0)
         {
             var tt = options.Tooltip;
@@ -160,10 +160,12 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 sb.AppendLine("");
                 sb.AppendLine("      svg.querySelectorAll('.data-point[data-di]').forEach(function(el) {");
                 sb.AppendLine("        el.addEventListener('mouseenter', function() {");
-                sb.AppendLine("          var di = el.getAttribute('data-di');");
+                sb.AppendLine("          // Points with an X value are paired by it, others by their index.");
+                sb.AppendLine("          var key = el.hasAttribute('data-x') ? 'data-x' : 'data-di';");
+                sb.AppendLine("          var sel = '.data-point[' + key + '=\"' + el.getAttribute(key) + '\"]';");
                 sb.AppendLine("          // Points of an embedded drill-down chart are not peers of the chart around it.");
                 sb.AppendLine("          var home = el.closest('.tf-dd');");
-                sb.AppendLine("          var peers = Array.prototype.filter.call(svg.querySelectorAll('.data-point[data-di=\"' + di + '\"]'),");
+                sb.AppendLine("          var peers = Array.prototype.filter.call(svg.querySelectorAll(sel),");
                 sb.AppendLine("            function(p) { return p.closest('.tf-dd') === home; });");
                 sb.AppendLine("          var pts = [];");
                 sb.AppendLine("          var ax = 0, ay = 0, n = 0;");
@@ -626,7 +628,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 // Serialize x-axis categories to a compact JSON array embedded in the script.
                 var catsSb = new System.Text.StringBuilder("[");
-                if (cats != null)
+                if (cats != null && !xScale.IsContinuous)
                 {
                     for (int ci = 0; ci < cats.Count; ci++)
                     {
@@ -662,9 +664,41 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         if (v == null) seriesSb.Append("null");
                         else AppendF(seriesSb, PaddingTop + plotHeight - Frac(v.Value, yStart, yEnd, yLog) * plotHeight);
                     }
-                    seriesSb.Append("]}");
+                    seriesSb.Append(']');
+                    if (xScale.IsContinuous)
+                    {
+                        // Positions along the plot, 0 to 1
+                        var at = xScale.Points(s, s.Data.Count);
+                        seriesSb.Append(",\"x\":[");
+                        for (int di = 0; di < s.Data.Count; di++)
+                        {
+                            if (di > 0) seriesSb.Append(',');
+                            seriesSb.Append(at.Has(di) ? Fraction(at.Center(di), plotWidth) : "null");
+                        }
+                        seriesSb.Append(']');
+                    }
+                    seriesSb.Append('}');
                 }
                 seriesSb.Append(']');
+
+                // Labels of a continuous axis for each zoom level (1×, 2×, 4×, …): finer steps as the
+                // window gets narrower.
+                var ticksSb = new System.Text.StringBuilder("[");
+                if (xScale.IsContinuous)
+                    for (int zoom = 1; zoom <= 32; zoom *= 2)
+                    {
+                        if (zoom > 1) ticksSb.Append(',');
+                        ticksSb.Append('[');
+                        bool firstTick = true;
+                        foreach (var (x, text) in new XScale(options, plotWidth * zoom).Ticks(zoom))
+                        {
+                            if (!firstTick) ticksSb.Append(',');
+                            firstTick = false;
+                            ticksSb.Append('[').Append(Fraction(x, plotWidth * zoom)).Append(',').Append(JsString(text)).Append(']');
+                        }
+                        ticksSb.Append(']');
+                    }
+                ticksSb.Append(']');
 
                 int    tickYLit     = PaddingTop + plotHeight;  // y of the x-axis baseline
                 double initialStart = rs.InitialStart;
@@ -685,6 +719,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 sb.AppendLine($"      var xAxisG = svg.getElementById('{Escape(svgId)}-rs-xg');");
                 sb.AppendLine($"      var cats = {catsSb};");
                 sb.AppendLine($"      var seriesData = {seriesSb};");
+                sb.AppendLine($"      var ticks = {ticksSb};");
                 sb.AppendLine($"      var padT  = {PaddingTop};");
                 sb.AppendLine($"      var tickY = {tickYLit};");
                 sb.AppendLine($"      var textColor = {JsString(options.Theme.TextColor)};");
@@ -700,30 +735,43 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 sb.AppendLine("        var mo = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];");
                 sb.AppendLine("        return visCount > 60 ? mo[d.getMonth()] + ' ' + d.getFullYear() : mo[d.getMonth()] + ' ' + d.getDate();");
                 sb.AppendLine("      }");
+                sb.AppendLine("      // Pixel of a position along the whole plot (0 to 1) in the visible window.");
+                sb.AppendLine("      function tfRsPixel(f) { return ox + (f * ow - selL) / selW * ow; }");
+                sb.AppendLine("      function tfRsTick(x, text) {");
+                sb.AppendLine("        var ns = 'http://www.w3.org/2000/svg';");
+                sb.AppendLine("        var gl = document.createElementNS(ns, 'line');");
+                sb.AppendLine("        gl.setAttribute('class','grid-line'); gl.setAttribute('stroke', gridColor);");
+                sb.AppendLine("        gl.setAttribute('x1',x.toFixed(1)); gl.setAttribute('y1',padT);");
+                sb.AppendLine("        gl.setAttribute('x2',x.toFixed(1)); gl.setAttribute('y2',tickY);");
+                sb.AppendLine("        xAxisG.appendChild(gl);");
+                sb.AppendLine("        var t = document.createElementNS(ns, 'text');");
+                sb.AppendLine("        t.setAttribute('class','axis-label'); t.setAttribute('x',x.toFixed(1));");
+                sb.AppendLine("        t.setAttribute('y',(tickY+16).toFixed(1)); t.setAttribute('text-anchor','middle');");
+                sb.AppendLine("        t.setAttribute('fill', textColor);");
+                sb.AppendLine("        t.textContent = text;");
+                sb.AppendLine("        xAxisG.appendChild(t);");
+                sb.AppendLine("      }");
                 sb.AppendLine("      // Rebuild x-axis labels for the currently visible slice.");
                 sb.AppendLine("      function tfRsUpdateXAxis() {");
-                sb.AppendLine("        if (!xAxisG || !cats.length) return;");
+                sb.AppendLine("        if (!xAxisG || (!cats.length && !ticks.length)) return;");
+                sb.AppendLine("        if (ticks.length) {");
+                sb.AppendLine("          while (xAxisG.firstChild) xAxisG.removeChild(xAxisG.firstChild);");
+                sb.AppendLine("          var level = Math.floor(Math.log(ow / selW) / Math.LN2 + 1e-6);");
+                sb.AppendLine("          ticks[clamp(level, 0, ticks.length - 1)].forEach(function(k) {");
+                sb.AppendLine("            var x = tfRsPixel(k[0]);");
+                sb.AppendLine("            if (x >= ox - 1 && x <= ox + ow + 1) tfRsTick(x, k[1]);");
+                sb.AppendLine("          });");
+                sb.AppendLine("          return;");
+                sb.AppendLine("        }");
                 sb.AppendLine("        var n  = cats.length;");
                 sb.AppendLine("        var si = Math.round(selL / ow * n);");
                 sb.AppendLine("        var ei = Math.min(n, Math.round((selL + selW) / ow * n));");
                 sb.AppendLine("        var cnt = Math.max(1, ei - si);");
                 sb.AppendLine("        var maxTicks = 7, stride = Math.max(1, Math.ceil(cnt / maxTicks));");
                 sb.AppendLine("        var step = ow / cnt;");
-                sb.AppendLine("        var ns = 'http://www.w3.org/2000/svg';");
                 sb.AppendLine("        while (xAxisG.firstChild) xAxisG.removeChild(xAxisG.firstChild);");
                 sb.AppendLine("        for (var i = si; i < ei; i += stride) {");
-                sb.AppendLine("          var x = ox + (i - si + 0.5) * step;");
-                sb.AppendLine("          var gl = document.createElementNS(ns, 'line');");
-                sb.AppendLine("          gl.setAttribute('class','grid-line'); gl.setAttribute('stroke', gridColor);");
-                sb.AppendLine("          gl.setAttribute('x1',x.toFixed(1)); gl.setAttribute('y1',padT);");
-                sb.AppendLine("          gl.setAttribute('x2',x.toFixed(1)); gl.setAttribute('y2',tickY);");
-                sb.AppendLine("          xAxisG.appendChild(gl);");
-                sb.AppendLine("          var t = document.createElementNS(ns, 'text');");
-                sb.AppendLine("          t.setAttribute('class','axis-label'); t.setAttribute('x',x.toFixed(1));");
-                sb.AppendLine("          t.setAttribute('y',(tickY+16).toFixed(1)); t.setAttribute('text-anchor','middle');");
-                sb.AppendLine("          t.setAttribute('fill', textColor);");
-                sb.AppendLine("          t.textContent = tfFmtCat(cats[i], cnt);");
-                sb.AppendLine("          xAxisG.appendChild(t);");
+                sb.AppendLine("          tfRsTick(ox + (i - si + 0.5) * step, tfFmtCat(cats[i], cnt));");
                 sb.AppendLine("        }");
                 sb.AppendLine("      }");
                 sb.AppendLine("      // Redraw each line series path for the current visible window.");
@@ -747,9 +795,11 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 sb.AppendLine("          var rest = svg.querySelectorAll('path[data-rs-rest=\"' + s.id + '\"]');");
                 sb.AppendLine("          for (var r = 0; r < rest.length; r++) rest[r].parentNode.removeChild(rest[r]);");
                 sb.AppendLine("          var d = '', prevNull = true;");
-                sb.AppendLine("          for (var j = startI; j < endI; j++) {");
+                sb.AppendLine("          // Points with an X value are all drawn; the clip path cuts off what is outside the window.");
+                sb.AppendLine("          for (var j = s.x ? 0 : startI; j < (s.x ? s.y.length : endI); j++) {");
+                sb.AppendLine("            if (s.x && s.x[j] == null) continue;");
                 sb.AppendLine("            if (s.y[j] == null) { if (!s.connect) prevNull = true; continue; }");
-                sb.AppendLine("            var ptX = ox + (j - startI + 0.5) * step;");
+                sb.AppendLine("            var ptX = s.x ? tfRsPixel(s.x[j]) : ox + (j - startI + 0.5) * step;");
                 sb.AppendLine("            d += (prevNull ? ' M ' : ' L ') + ptX.toFixed(1) + ' ' + s.y[j].toFixed(1);");
                 sb.AppendLine("            prevNull = false;");
                 sb.AppendLine("          }");
@@ -759,9 +809,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 sb.AppendLine("          for (var k = 0; k < dps.length; k++) {");
                 sb.AppendLine("            var dp  = dps[k];");
                 sb.AppendLine("            var di  = parseInt(dp.getAttribute('data-di'), 10);");
-                sb.AppendLine("            if (di >= startI && di < endI) {");
-                sb.AppendLine("              var newX  = ox + (di - startI + 0.5) * step;");
-                sb.AppendLine("              var origX = ox + (di + 0.5) * origStep;");
+                sb.AppendLine("            var newX  = s.x ? tfRsPixel(s.x[di]) : ox + (di - startI + 0.5) * step;");
+                sb.AppendLine("            var origX = s.x ? ox + s.x[di] * ow : ox + (di + 0.5) * origStep;");
+                sb.AppendLine("            if (s.x ? newX >= ox - 0.5 && newX <= ox + ow + 0.5 : di >= startI && di < endI) {");
                 sb.AppendLine("              dp.setAttribute('transform', 'translate(' + (newX - origX).toFixed(2) + ' 0)');");
                 sb.AppendLine("              dp.style.display = '';");
                 sb.AppendLine("            } else {");
@@ -827,8 +877,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 sb.AppendLine("      var entry = { svg: svg, showFn: null, hideFn: null, syncing: false };");
                 sb.AppendLine("      window._tfSync[groupId].push(entry);");
                 // showFn sets inline opacity on tooltip children — CSS :hover can't be triggered synthetically.
-                sb.AppendLine("      entry.showFn = function(di) {");
-                sb.AppendLine("        var dp = svg.querySelector('.data-point[data-di=\"' + di + '\"]');");
+                sb.AppendLine("      entry.showFn = function(sel) {");
+                sb.AppendLine("        var dp = svg.querySelector(sel);");
                 sb.AppendLine("        if (!dp) return;");
                 sb.AppendLine("        dp.querySelectorAll('.tooltip-bg,.tooltip-text,.tooltip-bullet,.crosshair-x').forEach(function(el) {");
                 sb.AppendLine("          el.style.opacity = '1';");
@@ -842,11 +892,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 sb.AppendLine("      svg.querySelectorAll('.data-point[data-di]').forEach(function(el) {");
                 sb.AppendLine("        el.addEventListener('mouseenter', function() {");
                 sb.AppendLine("          if (entry.syncing) return;");
-                sb.AppendLine("          var di = el.getAttribute('data-di');");
+                sb.AppendLine("          // Points with an X value are paired by it, others by their index.");
+                sb.AppendLine("          var key = el.hasAttribute('data-x') ? 'data-x' : 'data-di';");
+                sb.AppendLine("          var sel = '.data-point[' + key + '=\"' + el.getAttribute(key) + '\"]';");
                 sb.AppendLine("          (window._tfSync[groupId] || []).forEach(function(peer) {");
                 sb.AppendLine("            if (peer.svg !== svg && peer.showFn) {");
                 sb.AppendLine("              peer.syncing = true;");
-                sb.AppendLine("              peer.showFn(di);");
+                sb.AppendLine("              peer.showFn(sel);");
                 sb.AppendLine("              peer.syncing = false;");
                 sb.AppendLine("            }");
                 sb.AppendLine("          });");
@@ -921,9 +973,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
             sb.AppendLine("  </script>");
         }
 
+        /// <summary>Position of a pixel along a plot of the given width, 0 to 1, for the script.</summary>
+        private static string Fraction(double pixel, int width)
+            => ((pixel - PaddingLeft) / width).ToString("0.######", CultureInfo.InvariantCulture);
+
         // ------------------------------------------------------------------ range selector strip
 
-        private static void AppendRangeSelectorStrip(StringBuilder sb, ChartOptions options, string svgId,
+        private static void AppendRangeSelectorStrip(StringBuilder sb, ChartOptions options, XScale xScale, string svgId,
             int svgWidth, int plotWidth, int plotHeight, int stripY, int stripH)
         {
             var rs  = options.RangeSelector;
@@ -949,17 +1005,17 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     foreach (var v in s.Data)
                         if (v.HasValue) { if (v.Value < dataMin) dataMin = v.Value; if (v.Value > dataMax) dataMax = v.Value; }
                 double rng = Math.Abs(dataMax - dataMin) > 1e-9 ? dataMax - dataMin : 1;
-                double step = (double)plotWidth / catCount;
                 foreach (var series in visSeries)
                 {
                     int si = options.Series.IndexOf(series);
                     string c = series.Color ?? options.Theme.Colors[si % options.Theme.Colors.Length];
                     var pts = new System.Text.StringBuilder();
                     bool first = true;
-                    for (int i = 0; i < series.Data.Count && i < catCount; i++)
+                    var at = xScale.Slots(series, catCount);
+                    for (int i = 0; i < series.Data.Count && (at.IsByX || i < catCount); i++)
                     {
-                        if (!series.Data[i].HasValue) continue;
-                        double cx = PaddingLeft + (i + 0.5) * step;
+                        if (!series.Data[i].HasValue || !at.Has(i)) continue;
+                        double cx = at.Center(i);
                         double cy = stripY + stripH - 3 - (series.Data[i]!.Value - dataMin) / rng * (stripH - 6);
                         pts.Append(first ? $"M {F(cx)} {F(cy)}" : $" L {F(cx)} {F(cy)}");
                         first = false;
@@ -1009,7 +1065,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // The nested render reassigns the [ThreadStatic] PaddingLeft; restore the parent's
             // value afterwards so the back button and any later parent drawing stay aligned.
             int savedPaddingLeft = PaddingLeft;
-            string childSvg = new SvgRenderer().Render(childOpts);
+            // The child's ids derive from the parent's: unique on the page, and fixed when the parent's are.
+            string childSvg = Render(childOpts, groupId + "-chart");
             PaddingLeft = savedPaddingLeft;
 
             int svgOpen  = childSvg.IndexOf("<svg", StringComparison.Ordinal);

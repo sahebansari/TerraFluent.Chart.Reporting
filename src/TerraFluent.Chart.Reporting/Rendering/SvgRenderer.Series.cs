@@ -10,7 +10,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 {
     public partial class SvgRenderer
     {
-        private static void AppendSeries(StringBuilder sb, ChartOptions options,
+        private static void AppendSeries(StringBuilder sb, ChartOptions options, XScale xScale,
             int svgWidth, int svgHeight, int plotWidth, int plotHeight, string clipId,
             StringBuilder tooltipLayer)
         {
@@ -57,11 +57,6 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     fillPaint = $"url(#{fillId})";
                 }
 
-                int n = series.Data.Count;
-                double step = n > 1 ? (double)plotWidth / (n - 1) : plotWidth / 2.0;
-                if (options.XAxis.Categories?.Count > 0)
-                    step = (double)plotWidth / options.XAxis.Categories.Count;
-
                 // In Interactive mode wrap each series in a named group so the legend toggle can
                 // show/hide it.  The wrapper is emitted only for Interactive so Static/Animated SVGs
                 // stay exactly as before.
@@ -80,14 +75,14 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         string? rsLpId = (options.RangeSelector.Enabled && options.RenderMode == SvgMode.Interactive)
                             ? $"{clipId.Substring(0, clipId.Length - 5)}-rs-lp-{si}"
                             : null;
-                        AppendLineSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, step, clipId, tooltipLayer, rsLpId);
+                        AppendLineSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer, rsLpId);
                         break;
                     }
                     case ChartType.Column:
                         if (options.Stacking != Stacking.None)
-                            AppendStackedColumnSeries(sb, series, si, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
+                            AppendStackedColumnSeries(sb, series, si, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         else
-                            AppendColumnSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer, fillPaint);
+                            AppendColumnSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer, fillPaint);
                         break;
                     case ChartType.Bar:
                         if (options.Stacking != Stacking.None)
@@ -96,19 +91,19 @@ namespace TerraFluent.Chart.Reporting.Rendering
                             AppendBarSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer, fillPaint);
                         break;
                     case ChartType.Scatter:
-                        AppendScatterSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, step, clipId, tooltipLayer);
+                        AppendScatterSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.Area:
                         if (options.Stacking != Stacking.None)
-                            AppendStackedAreaSeries(sb, series, si, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, step, clipId, tooltipLayer);
+                            AppendStackedAreaSeries(sb, series, si, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         else
-                            AppendAreaSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, step, clipId, tooltipLayer, fillPaint);
+                            AppendAreaSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer, fillPaint);
                         break;
                     case ChartType.Pie:
                         AppendPieSeries(sb, series, options, svgWidth, svgHeight, plotWidth, plotHeight, tooltipLayer);
                         break;
                     case ChartType.Waterfall:
-                        AppendWaterfallSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
+                        AppendWaterfallSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.Gauge:
                         AppendGaugeSeries(sb, series, options, svgWidth, svgHeight, plotWidth, plotHeight, tooltipLayer);
@@ -117,16 +112,16 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         AppendDataRingSeries(sb, series, options, svgWidth, svgHeight, plotWidth, plotHeight, tooltipLayer);
                         break;
                     case ChartType.Bubble:
-                        AppendBubbleSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
+                        AppendBubbleSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.Heatmap:
                         AppendHeatmapSeries(sb, series, options, svgWidth, svgHeight, plotWidth, plotHeight, clipId);
                         break;
                     case ChartType.ColumnRange:
-                        AppendColumnRangeSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
+                        AppendColumnRangeSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.AreaRange:
-                        AppendAreaRangeSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
+                        AppendAreaRangeSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.Funnel:
                         AppendFunnelSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, tooltipLayer);
@@ -141,22 +136,22 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         AppendRadarSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, tooltipLayer);
                         break;
                     case ChartType.BoxPlot:
-                        AppendBoxPlotSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
+                        AppendBoxPlotSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.ErrorBar:
-                        AppendErrorBarSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
+                        AppendErrorBarSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.Candlestick:
-                        AppendCandlestickSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
+                        AppendCandlestickSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.Ohlc:
-                        AppendOhlcSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
+                        AppendOhlcSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.Dumbbell:
-                        AppendDumbbellSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
+                        AppendDumbbellSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, yMin, yMax, clipId, tooltipLayer);
                         break;
                     case ChartType.Stream:
-                        AppendStreamSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, clipId, tooltipLayer);
+                        AppendStreamSeries(sb, series, color, options, xScale, svgWidth, svgHeight, plotWidth, plotHeight, clipId, tooltipLayer);
                         break;
                     case ChartType.Gantt:
                         AppendGanttSeries(sb, series, color, options, svgWidth, svgHeight, plotWidth, plotHeight, clipId, tooltipLayer);

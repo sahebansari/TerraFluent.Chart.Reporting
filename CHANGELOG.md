@@ -4,6 +4,53 @@ All notable changes to TerraFluent.Chart.Reporting are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] — 2026-12-24
+
+This release adds API; nothing is removed. Charts that don't use the new API look the same as in
+2.1.1, except for the bubble, scatter and dumbbell charts described under Changed and Fixed.
+
+### Added
+
+- **Numeric X axis.** Points can carry their own X value: `AddLine`, `AddSpline`, `AddArea`,
+  `AddColumn` and `AddScatter` accept `XYPoint` data. Points are spaced by X instead of evenly, and
+  series with different X values share one axis.
+- **Time axis.** Points with dates are spaced by the time between them, so missing days leave a gap.
+  Labels stand at round times, such as the start of a month, and follow the chart's culture.
+  - `XYPoint` data with dates turns the time axis on by itself.
+  - `XAxisTime(dates)` gives the dates for series that only have values. It works with every vertical
+    chart type, including candlestick, waterfall, range and box-plot charts.
+  - `XAxisTime(format)` sets the label format.
+  - Mixing numbers and dates on one axis throws an `ArgumentException`.
+  - `XAxisDateTime()` still spaces its points evenly.
+- **The whole chart follows X.** Stacks, shared tooltips and the data table match points by X value.
+  Plot bands, plot lines, annotations, trend lines and the range selector use the same scale.
+- **Data binding.** `Bind(items, b => …)` reads categories, X values and series from your own objects.
+- **Any numeric type.** Series that take a list of numbers accept `int`, `long`, `decimal`, `float` and
+  the other numeric types, with or without `null`. No conversion to `double` is needed.
+- **Fitted Y axis.** `YAxisStartAtZero(false)` and `YAxis2StartAtZero(false)` fit the axis to the data,
+  so small changes in large values stay visible. Stacked and waterfall charts always include zero.
+- **Fixed ids.** `Id("sales")` sets the id of the SVG and the prefix of every id in it. The same chart
+  then renders to exactly the same text every time, so it can be cached or compared.
+- **Data quality checks.** `AnalyzeDataQuality()` reports points without a usable X value or date, and
+  joined points that are not in X order.
+
+### Changed
+
+These apply to bubble charts whose X axis has no categories:
+
+- **Bubbles mixed with other series.** Lines, columns and other series now use the bubbles' X axis: a
+  point without an X value stands at its index (0, 1, 2, …). Before, they were spread over the whole
+  width and didn't match the axis. Give them `XYPoint` data to place them.
+- **Axis labels.** The X axis is labelled even when no tick interval is set.
+- **Description.** The accessible description states the range of the X axis.
+
+### Fixed
+
+- Scatter dots, bubbles and dumbbell dots at the edge of the plot are drawn whole instead of being cut
+  off. On tall charts, the plot moves down or gets narrower where a large bubble needs the room, and
+  the SVG can get slightly taller.
+- The X-axis title no longer overlaps the legend when a long chart title wraps.
+
 ## [2.1.1] — 2026-12-21
 
 Correctness fixes only: no API is added, changed or removed. Several charts were drawn wrongly and
@@ -146,6 +193,7 @@ Static, Animated (SMIL) and Interactive (JS). It ships with 18 built-in themes, 
 zero external dependencies, and targets `netstandard2.0`, `netstandard2.1`, `net6.0`, `net8.0` and
 `net10.0`.
 
+[2.2.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/releases/tag/v2.0.0

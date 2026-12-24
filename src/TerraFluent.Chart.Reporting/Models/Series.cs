@@ -13,6 +13,14 @@ namespace TerraFluent.Chart.Reporting.Models
         public Enums.ChartType Type { get; set; } = Enums.ChartType.Line;
         /// <summary>Data values. Use <c>null</c> entries to represent missing / gap points.</summary>
         public List<double?> Data { get; set; } = new List<double?>();
+        /// <summary>
+        /// X position of each value in <see cref="Data"/>, for points that are not evenly spaced. Empty
+        /// (default) places them by index, or on the axis' categories. On a time axis
+        /// (<see cref="Enums.AxisType.Time"/>) a position is a date in days, as
+        /// <see cref="System.DateTime.ToOADate"/> returns it. When the axis has categories, a position
+        /// counts them, starting at 0.
+        /// </summary>
+        public List<double> XValues { get; set; } = new List<double>();
         /// <summary>Series colour as a CSS string. <c>null</c> picks from the active theme palette.</summary>
         public string? Color { get; set; }
         /// <summary>Whether the series participates in rendering. Hidden series are excluded from layout calculations.</summary>

@@ -513,6 +513,22 @@ namespace TerraFluent.Chart.Reporting.Builder
 
         // ------------------------------------------------------------------ accessibility / localization
 
+        /// <summary>
+        /// Gives the SVG a fixed <c>id</c>, which also prefixes every other id in the drawing. The same
+        /// chart then renders to exactly the same text every time, so it can be cached or compared.
+        /// </summary>
+        /// <param name="id">
+        /// Letters, digits, hyphens and underscores, starting with a letter or underscore. Charts shown
+        /// on one page need different ids; <see cref="Fork"/> copies the id, so give forks their own.
+        /// </param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="id"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="id"/> is not a valid id.</exception>
+        public ChartBuilder Id(string id)
+        {
+            _options.Id = id ?? throw new ArgumentNullException(nameof(id));
+            return this;
+        }
+
         /// <summary>Overrides the auto-generated accessible name on the SVG root and its &lt;title&gt; element.</summary>
         public ChartBuilder AriaLabel(string label)
         {
@@ -578,6 +594,29 @@ namespace TerraFluent.Chart.Reporting.Builder
             return this;
         }
 
+        /// <summary>
+        /// Chooses whether the automatic Y-axis range includes zero (the default). Pass <c>false</c> to
+        /// fit it to the data, so small changes in large values stay visible. Stacked and waterfall
+        /// charts always include zero, because their bars start there.
+        /// </summary>
+        /// <remarks>Column and bar lengths are no longer proportional to their values without zero.</remarks>
+        public ChartBuilder YAxisStartAtZero(bool startAtZero = true)
+        {
+            _options.YAxis.StartAtZero = startAtZero;
+            return this;
+        }
+
+        /// <summary>
+        /// Chooses whether the automatic range of the secondary (right-hand) Y axis includes zero.
+        /// See <see cref="YAxisStartAtZero"/>.
+        /// </summary>
+        public ChartBuilder YAxis2StartAtZero(bool startAtZero = true)
+        {
+            _options.YAxis2 ??= new Axis();
+            _options.YAxis2.StartAtZero = startAtZero;
+            return this;
+        }
+
         /// <summary>Inverts the primary Y-axis direction (minimum at top, maximum at bottom).</summary>
         public ChartBuilder YAxisInverted(bool inverted = true)
         {
@@ -618,6 +657,42 @@ namespace TerraFluent.Chart.Reporting.Builder
             _options.XAxis.Categories.Clear();
             foreach (var dt in list)
                 _options.XAxis.Categories.Add(dt.ToString(fmt, System.Globalization.CultureInfo.InvariantCulture));
+            return this;
+        }
+
+        /// <summary>
+        /// Turns the X axis into a time axis: points are spaced by the time between them, and labels
+        /// stand at round times such as the start of a month. Series with date points
+        /// (<see cref="XYPoint"/>) do this by themselves; call it to choose the label format.
+        /// </summary>
+        /// <param name="format">Optional .NET date format of the labels (e.g. <c>"d MMM yyyy"</c>). By default it follows the time between them.</param>
+        /// <exception cref="FormatException">Thrown when <paramref name="format"/> is not a valid date format.</exception>
+        public ChartBuilder XAxisTime(string? format = null)
+        {
+            if (string.IsNullOrEmpty(format)) format = null;
+            // Reports an invalid format here rather than when the chart is drawn.
+            _ = new DateTime(2000, 1, 1).ToString(format, System.Globalization.CultureInfo.InvariantCulture);
+            _options.XAxis.Type = Enums.AxisType.Time;
+            _options.XAxis.DateTimeLabelFormat = format;
+            return this;
+        }
+
+        /// <summary>
+        /// Turns the X axis into a time axis and gives the date of each data point, for series that
+        /// only have values. Points are spaced by the time between them; use
+        /// <see cref="XAxisDateTime"/> to space them evenly.
+        /// </summary>
+        /// <param name="values">The date/time of each data point, in series order.</param>
+        /// <param name="format">Optional .NET date format of the labels (e.g. <c>"d MMM yyyy"</c>). By default it follows the time between them.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="values"/> is null.</exception>
+        /// <exception cref="FormatException">Thrown when <paramref name="format"/> is not a valid date format.</exception>
+        public ChartBuilder XAxisTime(IEnumerable<DateTime> values, string? format = null)
+        {
+            if (values == null) throw new ArgumentNullException(nameof(values));
+            var list = new List<DateTime>(values);
+            XAxisTime(format);
+            _options.XAxis.DateTimeValues.Clear();
+            _options.XAxis.DateTimeValues.AddRange(list);
             return this;
         }
 
@@ -921,12 +996,34 @@ namespace TerraFluent.Chart.Reporting.Builder
         {
             if (configure is null) throw new ArgumentNullException(nameof(configure));
             int beforeCount = _options.Series.Count;
-            var builder = new ChartSeriesBuilder(_options.Series, _options.PrimaryChartType);
+            var builder = new ChartSeriesBuilder(_options.Series, _options.XAxis, _options.PrimaryChartType);
             configure(builder);
             if (_globalDataLabels)
                 for (int i = beforeCount; i < _options.Series.Count; i++)
                     _options.Series[i].DataLabel.Show();
             return this;
+        }
+
+        /// <summary>
+        /// Adds series whose values are read from <paramref name="items"/>, one data point per object.
+        /// The objects are read once, and any numeric property works, including <c>decimal</c>.
+        /// </summary>
+        /// <example>
+        /// <code>
+        /// chart.Bind(orders, b => b
+        ///     .Category(o => o.Month)
+        ///     .AddColumn("Total", o => o.Total)
+        ///     .AddLine("Orders", o => o.Count));
+        /// </code>
+        /// </example>
+        /// <param name="items">The objects, in the order they are drawn. Must not be <c>null</c>.</param>
+        /// <param name="configure">Chooses the labels and series. Must not be <c>null</c>.</param>
+        public ChartBuilder Bind<T>(IEnumerable<T> items, Action<BoundSeriesBuilder<T>> configure)
+        {
+            if (items is null)     throw new ArgumentNullException(nameof(items));
+            if (configure is null) throw new ArgumentNullException(nameof(configure));
+            var list = new List<T>(items);
+            return Series(s => configure(new BoundSeriesBuilder<T>(list, _options.XAxis, s)));
         }
 
         // ------------------------------------------------------------------ data quality
@@ -966,6 +1063,7 @@ namespace TerraFluent.Chart.Reporting.Builder
         ///   <item>Duplicate X-axis categories</item>
         ///   <item>Negative values in Pie / Donut series</item>
         ///   <item>Broken or out-of-order DateTime sequences</item>
+        ///   <item>Points without a usable X value or date, and joined points that are not in X order</item>
         ///   <item>Values outside [0, 100] in percentage-formatted series</item>
         ///   <item>Completely empty datasets</item>
         ///   <item>Extremely skewed value distributions</item>
@@ -1287,14 +1385,16 @@ namespace TerraFluent.Chart.Reporting.Builder
     /// <summary>
     /// Fluent builder for adding and configuring chart series.
     /// </summary>
-    public sealed class ChartSeriesBuilder
+    public sealed partial class ChartSeriesBuilder
     {
         private readonly List<Series> _series;
+        private readonly Axis         _xAxis;
         private readonly ChartType?   _defaultType;
 
-        internal ChartSeriesBuilder(List<Series> series, ChartType? defaultType = null)
+        internal ChartSeriesBuilder(List<Series> series, Axis xAxis, ChartType? defaultType = null)
         {
             _series      = series;
+            _xAxis       = xAxis;
             _defaultType = defaultType;
         }
 
@@ -1429,6 +1529,7 @@ namespace TerraFluent.Chart.Reporting.Builder
             if (data is null) throw new ArgumentNullException(nameof(data));
             var series = new Series { Name = name, Type = ChartType.Bubble };
             series.BubbleData.AddRange(data);
+            PrepareXAxis(name, dates: false, numbers: series.BubbleData.Count > 0);
             configure?.Invoke(new SeriesBuilder(series));
             _series.Add(series);
             return this;

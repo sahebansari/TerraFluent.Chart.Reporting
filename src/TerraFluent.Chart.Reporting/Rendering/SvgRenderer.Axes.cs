@@ -24,7 +24,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
         private static bool AllVisibleSeriesAxisFree(ChartOptions options) =>
             !options.Series.Exists(s => s.Visible && System.Array.IndexOf(AxisFreeChartTypes, s.Type) < 0);
 
-        private static void AppendAxes(StringBuilder sb, ChartOptions options,
+        private static void AppendAxes(StringBuilder sb, ChartOptions options, XScale xScale,
             int svgWidth, int svgHeight, int plotWidth, int plotHeight, int xAxisTitleY = -1,
             System.Globalization.CultureInfo? displayCulture = null, string? svgId = null)
         {
@@ -76,7 +76,11 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (options.XAxis.Visible)
             {
                 var cats = options.XAxis.Categories;
-                if (cats != null && cats.Count > 0)
+                // The range selector replaces the labels inside this group.
+                bool rsXGroup = svgId != null
+                    && options.RangeSelector.Enabled
+                    && options.RenderMode == SvgMode.Interactive;
+                if (!xScale.IsContinuous && cats != null && cats.Count > 0)
                 {
                     double step = (double)plotWidth / cats.Count;
 
@@ -92,9 +96,6 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     // .axis-label CSS rule; omitted when it matches the class default.
                     string fontSizeAttr = (ll.FontSize != AxisLabelPx(options)) ? $" style=\"font-size:{ll.FontSize}px\"" : string.Empty;
 
-                    bool rsXGroup = svgId != null
-                        && options.RangeSelector.Enabled
-                        && options.RenderMode == SvgMode.Interactive;
                     if (rsXGroup)
                         sb.AppendLine($"  <g id=\"{svgId}-rs-xg\">");
 
@@ -157,25 +158,24 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     if (rsXGroup)
                         sb.AppendLine("  </g>");
                 }
-                else if (options.XAxis.TickInterval.HasValue && options.XAxis.TickInterval.Value > 0)
+                else if (xScale.IsContinuous || options.XAxis.TickInterval > 0)
                 {
-                    // Numeric X-axis ticks driven by XAxisTickInterval
-                    var (xMin, xMax) = ResolveNumericXBounds(options);
+                    // X values and dates; points placed by index are only labelled on request
+                    if (rsXGroup)
+                        sb.AppendLine($"  <g id=\"{svgId}-rs-xg\">");
                     double tickY = PaddingTop + plotHeight;
-
-                    foreach (double tick in LinearTicks(xMin, xMax, options.XAxis.TickInterval))
+                    foreach (var (x, text) in xScale.Ticks())
                     {
-                        double x = PaddingLeft + (tick - xMin) / (xMax - xMin) * plotWidth;
-                        if (x < PaddingLeft - 1 || x > PaddingLeft + plotWidth + 1) continue;
-
                         if (options.XAxis.GridLineVisible && !options.Theme.ModernStyle)
                         {
                             string gc = options.XAxis.GridLineColor ?? options.Theme.GridLineColor;
                             sb.AppendLine($"  <line aria-hidden=\"true\" class=\"grid-line\" stroke=\"{Escape(gc)}\" x1=\"{F(x)}\" y1=\"{PaddingTop}\" x2=\"{F(x)}\" y2=\"{F(tickY)}\"/>");
                         }
 
-                        sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(x)}\" y=\"{F(tickY + 16)}\" text-anchor=\"middle\" fill=\"{Escape(options.Theme.TextColor)}\">{FormatAxisTick(tick, options.XAxis.LabelFormat, displayCulture)}</text>");
+                        sb.AppendLine($"  <text class=\"axis-label\" x=\"{F(x)}\" y=\"{F(tickY + 16)}\" text-anchor=\"middle\" fill=\"{Escape(options.Theme.TextColor)}\">{Escape(text)}</text>");
                     }
+                    if (rsXGroup)
+                        sb.AppendLine("  </g>");
                 }
 
                 sb.AppendLine($"  <line class=\"axis-line\" x1=\"{PaddingLeft}\" y1=\"{PaddingTop + plotHeight}\" x2=\"{PaddingLeft + plotWidth}\" y2=\"{PaddingTop + plotHeight}\"/>");
@@ -226,25 +226,10 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // ---- X-axis plot bands (vertical shaded bands at category or numeric X positions) --
             if (options.XAxis.Visible && options.XAxis.PlotBands.Count > 0)
             {
-                var cats = options.XAxis.Categories;
-                bool hasCatBands = cats != null && cats.Count > 0;
-                var (xMin, xMax) = ResolveNumericXBounds(options);
-
                 foreach (var band in options.XAxis.PlotBands)
                 {
-                    double bx1, bx2;
-                    if (hasCatBands)
-                    {
-                        // Category-index based: From/To are category indices (0-based)
-                        double step = (double)plotWidth / cats!.Count;
-                        bx1 = PaddingLeft + band.From * step;
-                        bx2 = PaddingLeft + band.To   * step;
-                    }
-                    else
-                    {
-                        bx1 = PaddingLeft + (band.From - xMin) / (xMax - xMin) * plotWidth;
-                        bx2 = PaddingLeft + (band.To   - xMin) / (xMax - xMin) * plotWidth;
-                    }
+                    double bx1 = xScale.Boundary(band.From);
+                    double bx2 = xScale.Boundary(band.To);
                     bx1 = Math.Max(PaddingLeft, Math.Min(bx1, PaddingLeft + plotWidth));
                     bx2 = Math.Max(PaddingLeft, Math.Min(bx2, PaddingLeft + plotWidth));
                     if (bx2 <= bx1) continue;
@@ -258,22 +243,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // ---- X-axis plot lines (vertical reference lines at category or numeric X positions) --
             if (options.XAxis.Visible && options.XAxis.PlotLines.Count > 0)
             {
-                var cats = options.XAxis.Categories;
-                bool hasCatLines = cats != null && cats.Count > 0;
-                var (xMin, xMax) = ResolveNumericXBounds(options);
-
                 foreach (var pl in options.XAxis.PlotLines)
                 {
-                    double lx;
-                    if (hasCatLines)
-                    {
-                        double step = (double)plotWidth / cats!.Count;
-                        lx = PaddingLeft + pl.Value * step;
-                    }
-                    else
-                    {
-                        lx = PaddingLeft + (pl.Value - xMin) / (xMax - xMin) * plotWidth;
-                    }
+                    double lx = xScale.Boundary(pl.Value);
                     if (lx < PaddingLeft - 1 || lx > PaddingLeft + plotWidth + 1) continue;
 
                     string dash = BuildDashAttr(pl.DashStyle);
