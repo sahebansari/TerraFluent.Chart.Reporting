@@ -304,7 +304,8 @@ public class NumericXTests
         AssertAt(g, g.Rects.Select(r => r.CenterX), 1, 3, 2, 3);
         SamePixel(g.Y(0), g.Rects[2].Bottom, "nothing to stand on at X = 2");
         SamePixel(g.Y(10), g.Rects[3].Bottom, "stands on series a at X = 3");
-        Assert.Equal(15, g.LeftTicks.Max(t => t.Value));
+        SamePixel(g.Y(15), g.Rects[3].Y, "the total at X = 3");
+        SamePixel(g.Plot.Y, g.Rects[3].Y, "the axis ends at the highest total");
     }
 
     [Fact]
@@ -318,6 +319,18 @@ public class NumericXTests
         SamePixel(g.Y(100), b[0].Y);
         SamePixel(g.Y(100), b[1].Y);
         SamePixel(g.Y(25), g.Paths[1][1].Y);
+    }
+
+    [Fact]
+    public void StackedColumns_RoundOnlyTheTopmostSegment()
+    {
+        string svg = Chart().StackNormal().AsStatic().Series(s => s
+            .AddColumn("a", new XYPoint[] { new(1, 10), new(3, 10) }, c => c.BorderRadius(4))
+            .AddColumn("b", new XYPoint[] { new(2, 5), new(3, 5) }, c => c.BorderRadius(4))).RenderToSvg();
+
+        // At X = 3 series b lies on a, so only a's segment there has square corners.
+        Assert.Equal(3, Regex.Matches(svg, "<path clip-path").Count);
+        Assert.Single(Regex.Matches(svg, "<rect clip-path"));
     }
 
     // ── Text ─────────────────────────────────────────────────────────────────
@@ -346,7 +359,7 @@ public class NumericXTests
     [Fact]
     public void DataTable_HasOneRowPerX()
     {
-        var g = Draw(Chart().ShowDataTable().Series(s => s
+        var g = Draw(Chart().HideCredits().ShowDataTable().Series(s => s
             .AddLine("a", new XYPoint[] { new(3, 30), new(1, 10) })
             .AddLine("b", new XYPoint[] { new(1, 11), new(2, 22) })));
 
@@ -359,6 +372,15 @@ public class NumericXTests
     [Fact]
     public void Description_StatesTheXRange()
         => Assert.Contains("X axis from 0 to 10.", Chart().Series(s => s.AddLine("s", Uneven)).RenderToSvg());
+
+    [Fact]
+    public void DataTable_ListsAValueThatOccursTwiceInTwoRows()
+    {
+        var g = Draw(Chart().HideCredits().ShowDataTable().Series(s => s.AddScatter("a", new XYPoint[] { new(1, 10), new(1, 20) })));
+        Assert.Contains(g.Elements("text"), t => t.Value == "10");
+        Assert.Contains(g.Elements("text"), t => t.Value == "20");
+        Assert.Equal(400 + 3 * 20 + 16, g.Height);
+    }
 
     // ── Options ──────────────────────────────────────────────────────────────
 

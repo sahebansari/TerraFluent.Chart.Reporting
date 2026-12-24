@@ -19,13 +19,60 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 s.Type == ChartType.Line || s.Type == ChartType.Spline || s.Type == ChartType.Area ||
                 s.Type == ChartType.Column || s.Type == ChartType.Bar || s.Type == ChartType.Scatter));
 
-        /// <summary>Rows needed to list every category and every value, before any cut-off.</summary>
-        private static int DataTableRowCount(ChartOptions options)
+        /// <summary>A row of the data table: what it stands for, and the index of its value in each column (−1 without one).</summary>
+        private readonly struct DataTableRow
         {
+            public DataTableRow(string label, int[] index) { Label = label; Index = index; }
+            public string Label { get; }
+            public int[] Index { get; }
+        }
+
+        /// <summary>
+        /// Rows needed to list every category and every value, before any cut-off. Points with X values
+        /// get one row per value, in ascending order.
+        /// </summary>
+        private static List<DataTableRow> DataTableRows(ChartOptions options, XScale xScale)
+        {
+            var rows = new List<DataTableRow>();
             var cols = DataTableColumns(options);
-            if (cols.Count == 0) return 0;
-            int rows = options.XAxis?.Categories?.Count ?? 0;
-            foreach (var s in cols) rows = Math.Max(rows, s.Data.Count);
+            if (cols.Count == 0) return rows;
+            var cats = options.XAxis.Categories;
+
+            if (!xScale.IsContinuous && !cols.Exists(s => s.XValues.Count > 0))
+            {
+                int count = cats.Count;
+                foreach (var s in cols) count = Math.Max(count, s.Data.Count);
+                for (int row = 0; row < count; row++)
+                    rows.Add(new DataTableRow(row < cats.Count ? cats[row] : row.ToString(CultureInfo.InvariantCulture),
+                        cols.ConvertAll(s => row < s.Data.Count ? row : -1).ToArray()));
+                return rows;
+            }
+
+            // The points of each column by X value; a value that occurs twice needs two rows.
+            var byX = new SortedDictionary<double, List<int>[]>();
+            List<int>[] At(double x)
+            {
+                if (!byX.TryGetValue(x, out var points))
+                    byX.Add(x, points = cols.ConvertAll(_ => new List<int>()).ToArray());
+                return points;
+            }
+            if (!xScale.IsContinuous)
+                for (int i = 0; i < cats.Count; i++) At(i);
+            for (int c = 0; c < cols.Count; c++)
+                for (int i = 0; i < cols[c].Data.Count; i++)
+                {
+                    double x = XValueOf(options, cols[c], i);
+                    if (IsFinite(x)) At(x)[c].Add(i);
+                }
+
+            foreach (var entry in byX)
+            {
+                int lines = 1;
+                foreach (var points in entry.Value) lines = Math.Max(lines, points.Count);
+                for (int k = 0; k < lines; k++)
+                    rows.Add(new DataTableRow(xScale.LabelAt(entry.Key),
+                        Array.ConvertAll(entry.Value, points => k < points.Count ? points[k] : -1)));
+            }
             return rows;
         }
 
@@ -47,8 +94,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 (n, ci) => n.ToString("G15", ci));
 
         private static void AppendDataTable(StringBuilder sb, ChartOptions options, int svgWidth,
-            int tableY, int totalRows)
+            int tableY, List<DataTableRow> rows)
         {
+            int totalRows = rows.Count;
             int rowCount = Math.Min(totalRows, MaxDataTableRows);
             var dt      = options.DataTable;
             int rh      = dt.RowHeight;
@@ -57,7 +105,6 @@ namespace TerraFluent.Chart.Reporting.Rendering
             string bg   = Escape(options.ResolvedBackgroundColor);
 
             var cols = DataTableColumns(options);
-            var cats = options.XAxis?.Categories;
             int nCols = cols.Count;
             // Category label column + one value column per series
             double valColW  = (double)(svgWidth - PaddingLeft - PaddingRight) / nCols;
@@ -88,17 +135,15 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 sb.AppendLine($"  <line x1=\"{PaddingLeft}\" y1=\"{ry}\" x2=\"{svgWidth - PaddingRight}\" y2=\"{ry}\" stroke=\"rgba(128,128,128,0.12)\" stroke-width=\"1\"/>");
 
                 // Category label
-                string catLabel = (cats != null && row < cats.Count)
-                    ? cats[row]
-                    : row.ToString(CultureInfo.InvariantCulture);
-                sb.AppendLine($"  <text x=\"{PaddingLeft - 4}\" y=\"{ry + rh - 5}\" text-anchor=\"end\" font-size=\"{fs}\" fill=\"{tc}\">{Escape(catLabel)}</text>");
+                sb.AppendLine($"  <text x=\"{PaddingLeft - 4}\" y=\"{ry + rh - 5}\" text-anchor=\"end\" font-size=\"{fs}\" fill=\"{tc}\">{Escape(rows[row].Label)}</text>");
 
                 // Value cells
                 for (int c = 0; c < nCols; c++)
                 {
                     double cx = hx + c * valColW + valColW / 2.0;
-                    string val = (row < cols[c].Data.Count && cols[c].Data[row].HasValue)
-                        ? Escape(FormatTableValue(cols[c].Data[row]!.Value, cols[c].DataLabel.FormatString, options.DisplayCulture))
+                    int point  = rows[row].Index[c];
+                    string val = (point >= 0 && cols[c].Data[point].HasValue)
+                        ? Escape(FormatTableValue(cols[c].Data[point]!.Value, cols[c].DataLabel.FormatString, options.DisplayCulture))
                         : "\u2014"; // em-dash for null
                     string color = string.IsNullOrEmpty(cols[c].Color)
                         ? tc
@@ -116,7 +161,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
         /// Builds a plain-text description of the chart suitable for the SVG &lt;desc&gt; element.
         /// Screen readers expose this when they cannot render or interpret the image visually.
         /// </summary>
-        private static string BuildAriaDesc(ChartOptions options)
+        private static string BuildAriaDesc(ChartOptions options, XScale xScale)
         {
             var sb = new System.Text.StringBuilder();
 
@@ -134,9 +179,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
             else if (names.Count > 1)
                 sb.Append("Series: ").Append(string.Join(", ", names)).Append(". ");
 
-            // X-axis category range
+            // X-axis range
             var cats = options.XAxis?.Categories;
-            if (cats != null && cats.Count > 0)
+            if (xScale.IsContinuous)
+            {
+                if (xScale.RangeText() is string range) sb.Append("X axis from ").Append(range).Append(". ");
+            }
+            else if (cats != null && cats.Count > 0)
             {
                 if (cats.Count <= 4)
                     sb.Append("Categories: ").Append(string.Join(", ", cats)).Append(". ");
@@ -281,7 +330,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
         {
             var axis = axisIndex == 1 ? options.YAxis2! : options.YAxis;
             var list = options.Series.FindAll(s => s.Visible && AxisIndexOf(options, s) == axisIndex);
-            return ResolveYBounds(axis, list, options.Stacking);
+            return ResolveYBounds(options, axis, list);
         }
 
         /// <summary>
@@ -313,13 +362,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
         /// <see cref="Axis.Min"/>/<see cref="Axis.Max"/> and applying decade snapping and a
         /// positive floor for logarithmic axes.
         /// </summary>
-        private static (double Min, double Max) ResolveYBounds(Axis axis, List<Series> seriesList,
-            Stacking stacking = Stacking.None)
+        private static (double Min, double Max) ResolveYBounds(ChartOptions options, Axis axis, List<Series> seriesList)
         {
+            var stacking = options.Stacking;
             var (stackMin, stackMax) = (0.0, 0.0);
             if (stacking != Stacking.None && seriesList.Exists(IsStackable))
             {
-                (stackMin, stackMax) = StackExtent(seriesList);
+                (stackMin, stackMax) = StackExtent(options, seriesList);
                 if (stacking == Stacking.Percent)
                 {
                     // Shares of the total: 0–100, extended to −100 only when there are negative shares.
@@ -403,59 +452,6 @@ namespace TerraFluent.Chart.Reporting.Rendering
             if (bars && lo > 0 && min - lo < step * 1e-6) lo -= step;
             if (bars && hi < 0 && hi - max < step * 1e-6) hi += step;
             return (lo, hi);
-        }
-
-        /// <summary>
-        /// Range of a numeric X axis (one without category labels), shared by the axis ticks, bubbles,
-        /// plot bands/lines and annotations. Explicit <see cref="Axis.Min"/>/<see cref="Axis.Max"/> win;
-        /// otherwise it covers the X values of every visible bubble series, or the point indices when
-        /// the series are placed by index.
-        /// </summary>
-        private static (double Min, double Max) ResolveNumericXBounds(ChartOptions options)
-        {
-            var axis = options.XAxis;
-            double min, max;
-            double dataMin = double.MaxValue, dataMax = double.MinValue;
-            foreach (var s in options.Series)
-                if (s.Visible && s.Type == ChartType.Bubble)
-                    foreach (var p in s.BubbleData)
-                    {
-                        if (p.X < dataMin) dataMin = p.X;
-                        if (p.X > dataMax) dataMax = p.X;
-                    }
-
-            if (dataMin <= dataMax)
-            {
-                int cats = axis.Categories?.Count ?? 0;
-                if (cats > 0 && !axis.Min.HasValue && !axis.Max.HasValue && dataMin >= 0 && dataMax <= cats - 1)
-                    return (-0.5, cats - 0.5);   // X values are category indices: centre on the labels
-
-                // Round outward to whole steps so the ticks reach both ends of the axis.
-                double step = axis.TickInterval > 0 ? axis.TickInterval!.Value : NiceStep((dataMax - dataMin) / 5);
-                if (dataMin == dataMax) { dataMin -= step; dataMax += step; }
-                min = axis.Min ?? Math.Floor(dataMin / step) * step;
-                max = axis.Max ?? Math.Ceiling(dataMax / step) * step;
-            }
-            else
-            {
-                // Lines and areas put the first and last point on the plot edges; columns and other
-                // slot-based types centre each point in its slot.
-                int points = 0;
-                bool edgeToEdge = true;
-                foreach (var s in options.Series)
-                {
-                    if (!s.Visible) continue;
-                    if (points == 0)
-                        edgeToEdge = s.Type == ChartType.Line || s.Type == ChartType.Spline || s.Type == ChartType.Area
-                                  || s.Type == ChartType.Scatter || s.Type == ChartType.AreaRange;
-                    points = Math.Max(points, Math.Max(s.Data.Count, Math.Max(s.RangeData.Count,
-                             Math.Max(s.BoxPlotData.Count, s.OhlcData.Count))));
-                }
-                double lead = edgeToEdge && points > 1 ? 0 : 0.5;
-                min = axis.Min ?? -lead;
-                max = axis.Max ?? min + Math.Max(points - 1, 0) + 2 * lead;
-            }
-            return max - min > double.Epsilon ? (min, max) : (min, min + 1);
         }
 
         /// <summary>
@@ -740,22 +736,21 @@ namespace TerraFluent.Chart.Reporting.Rendering
         }
 
         /// <summary>
-        /// True when no later series of the same stack adds a segment in the same direction at
-        /// <paramref name="index"/> — i.e. this segment is the stack's outer end.
+        /// Tells for each point whether no later series of the same stack adds a segment in the same
+        /// direction, i.e. whether its segment is the stack's outer end.
         /// </summary>
-        private static bool IsOuterStackSegment(ChartOptions options, Series series,
-            int index, bool positive)
+        private static Func<int, bool, bool> OuterSegments(ChartOptions options, Series series)
         {
+            var later = new List<(Series Series, Func<int, int> Peer)>();
             bool after = false;
             foreach (var s in options.Series)
             {
                 if (!InSameStack(options, s, series)) continue;
-                if (s == series) { after = true; continue; }
-                if (!after || index >= s.Data.Count || !s.Data[index].HasValue) continue;
-                double v = s.Data[index]!.Value;
-                if (positive ? v > 0 : v < 0) return false;
+                if (after) later.Add((s, PeerLookup(options, series, s)));
+                if (s == series) after = true;
             }
-            return true;
+            return (index, positive) => !later.Exists(s =>
+                s.Peer(index) is int i && i >= 0 && s.Series.Data[i] is double v && (positive ? v > 0 : v < 0));
         }
 
         // True when the colour is a plain 6-digit hex string (e.g. "#7CB5EC"); gradient helpers
@@ -916,6 +911,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
             bool log = IsLog(AxisOf(options, series));
             var segments = StackSegments(options, series);
+            var isOuter  = OuterSegments(options, series);
 
             bool hasCats = options.XAxis.Categories?.Count > 0;
             int catCount = hasCats ? options.XAxis.Categories!.Count : n;
@@ -939,7 +935,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 double barY  = PaddingTop + groupH * i + barPad;
 
                 // Round only the outermost segment of the stack, and only at its free end.
-                BarEnd barEnd = IsOuterStackSegment(options, series, i, v >= 0)
+                BarEnd barEnd = isOuter(i, v >= 0)
                     ? (toX >= fromX ? BarEnd.Right : BarEnd.Left)
                     : BarEnd.None;
                 AppendBarShape(sb, "  ", clipId, barX, barY, barW, barH, barEnd,
@@ -964,7 +960,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
         }
 
         private static void AppendStackedColumnSeries(StringBuilder sb, Series series, int si,
-            string color, ChartOptions options, int svgWidth, int svgHeight,
+            string color, ChartOptions options, XScale xScale, int svgWidth, int svgHeight,
             int plotWidth, int plotHeight, double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             int n = series.Data.Count;
@@ -972,6 +968,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
             bool log = IsLog(AxisOf(options, series));
             var segments = StackSegments(options, series);
+            var isOuter  = OuterSegments(options, series);
 
             // Columns on the primary and the secondary axis are different scales, so they form two
             // stacks side by side.
@@ -980,9 +977,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 s.Visible && s.Type == ChartType.Column && AxisIndexOf(options, s) != axisIndex);
             int stacks = twoStacks ? 2 : 1;
 
-            bool hasCats = options.XAxis.Categories?.Count > 0;
-            int catCount = hasCats ? options.XAxis.Categories!.Count : n;
-            double groupWidth = (double)plotWidth / catCount;
+            var at = xScale.Slots(series, n);
+            double groupWidth = at.Width;
             double barWidth   = Math.Min(groupWidth * 0.8 / stacks, MaxBarThickness);
             double barPadding = (groupWidth - barWidth * stacks) / 2.0 + (twoStacks ? barWidth * axisIndex : 0);
 
@@ -992,10 +988,10 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
             for (int i = 0; i < n; i++)
             {
-                if (segments[i] is null) continue;
+                if (segments[i] is null || !at.Has(i)) continue;
                 var (baseV, v) = segments[i]!.Value;
 
-                double x     = PaddingLeft + groupWidth * i + barPadding;
+                double x     = at.Left(i) + barPadding;
                 double fromY = PaddingTop + plotHeight - BarFrac(baseV,     yMin, yMax, log) * plotHeight;
                 double toY   = PaddingTop + plotHeight - BarFrac(baseV + v, yMin, yMax, log) * plotHeight;
                 double y     = Math.Min(fromY, toY);
@@ -1003,7 +999,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 // Shape in sb (no data-point wrapper)
                 // Round only the outermost segment of the stack, and only at its free end.
-                BarEnd colEnd = IsOuterStackSegment(options, series, i, v >= 0)
+                BarEnd colEnd = isOuter(i, v >= 0)
                     ? (toY <= fromY ? BarEnd.Top : BarEnd.Bottom)
                     : BarEnd.None;
                 AppendBarShape(sb, "  ", clipId, x, y, barWidth, barH, colEnd,
@@ -1018,9 +1014,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 // Tooltip in overlay (always on top of all stacked bars)
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    BeginDataPoint(tooltipLayer, options, i, series.Data[i]!.Value, series.Name, CategoryLabel(options, i), color,
-                        x + barWidth / 2, y - 8, TooltipValue(v, options));
-                    AppendHoverBandV(tooltipLayer, options, PaddingLeft + groupWidth * i + groupWidth / 2.0, groupWidth, plotHeight);
+                    BeginDataPoint(tooltipLayer, options, i, series.Data[i]!.Value, series.Name, at.Label(i), color,
+                        x + barWidth / 2, y - 8, TooltipValue(v, options), at.Attribute(i));
+                    AppendHoverBandV(tooltipLayer, options, at.Center(i), groupWidth, plotHeight);
                     tooltipLayer.AppendLine($"  <rect x=\"{F(x)}\" y=\"{F(y)}\" width=\"{F(barWidth)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, x + barWidth / 2, y - 8, series.Name, v, svgWidth, svgHeight, options,
                         color, PaddingTop, PaddingTop + plotHeight);
@@ -1423,28 +1419,30 @@ namespace TerraFluent.Chart.Reporting.Rendering
             => s.Type == ChartType.Column || s.Type == ChartType.Bar || s.Type == ChartType.Area;
 
         /// <summary>
-        /// Lowest negative and highest positive stack total over all categories. Each chart type forms
+        /// Lowest negative and highest positive stack total over all categories or X values. Each chart type forms
         /// its own stack; positive and negative values stack away from zero independently.
         /// </summary>
-        private static (double Min, double Max) StackExtent(List<Series> seriesList)
+        private static (double Min, double Max) StackExtent(ChartOptions options, List<Series> seriesList)
         {
             double min = 0, max = 0;
             foreach (var type in new[] { ChartType.Column, ChartType.Bar, ChartType.Area })
             {
                 var stack = seriesList.FindAll(s => s.Visible && s.Type == type);
-                int points = 0;
-                foreach (var s in stack) points = Math.Max(points, s.Data.Count);
-                for (int i = 0; i < points; i++)
+                foreach (var series in stack)
                 {
-                    double positive = 0, negative = 0;
-                    foreach (var s in stack)
+                    var peers = stack.ConvertAll(s => PeerLookup(options, series, s));
+                    for (int i = 0; i < series.Data.Count; i++)
                     {
-                        if (i >= s.Data.Count || !s.Data[i].HasValue) continue;
-                        double v = s.Data[i]!.Value;
-                        if (v >= 0) positive += v; else negative += v;
+                        double positive = 0, negative = 0;
+                        for (int k = 0; k < stack.Count; k++)
+                        {
+                            int j = peers[k](i);
+                            if (j < 0 || !(stack[k].Data[j] is double v)) continue;
+                            if (v >= 0) positive += v; else negative += v;
+                        }
+                        min = Math.Min(min, negative);
+                        max = Math.Max(max, positive);
                     }
-                    min = Math.Min(min, negative);
-                    max = Math.Max(max, positive);
                 }
             }
             return (min, max);
@@ -1457,6 +1455,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
         private static (double Base, double Value)?[] StackSegments(ChartOptions options, Series series)
         {
             var stack = options.Series.FindAll(s => InSameStack(options, s, series));
+            var peers = stack.ConvertAll(s => PeerLookup(options, series, s));
+            double? PeerValue(int k, int i) => peers[k](i) is int j && j >= 0 ? stack[k].Data[j] : null;
+
             var segments = new (double Base, double Value)?[series.Data.Count];
             for (int i = 0; i < segments.Length; i++)
             {
@@ -1466,18 +1467,16 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 if (options.Stacking == Stacking.Percent)
                 {
                     double total = 0;
-                    foreach (var s in stack)
-                        if (i < s.Data.Count && s.Data[i].HasValue) total += Math.Abs(s.Data[i]!.Value);
+                    for (int k = 0; k < stack.Count; k++) total += Math.Abs(PeerValue(k, i) ?? 0);
                     if (total > 0) scale = 100 / total;
                 }
 
                 double value = series.Data[i]!.Value * scale;
                 double from  = 0;
-                foreach (var s in stack)
+                for (int k = 0; stack[k] != series; k++)
                 {
-                    if (s == series) break;
-                    if (i >= s.Data.Count || !s.Data[i].HasValue) continue;
-                    double below = s.Data[i]!.Value * scale;
+                    if (!(PeerValue(k, i) is double peer)) continue;
+                    double below = peer * scale;
                     if (value >= 0 ? below >= 0 : below < 0) from += below;
                 }
                 segments[i] = (from, value);

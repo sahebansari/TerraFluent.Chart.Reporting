@@ -161,11 +161,15 @@ namespace TerraFluent.Chart.Reporting.Rendering
             /// <summary>What a point stands for: its category, X value or date, or its index without any of them.</summary>
             public string Label(Series series, int i)
             {
-                if (IsContinuous) return ValueLabel(XValueOf(_options, series, i));
-                double x = series.XValues.Count > i ? series.XValues[i] : i;
-                if (x >= 0 && x < CategoryCount && x == Math.Floor(x)) return _options.XAxis.Categories[(int)x];
-                return series.XValues.Count > i ? ValueLabel(x) : i.ToString(CultureInfo.InvariantCulture);
+                if (!IsContinuous && series.XValues.Count <= i && i >= CategoryCount)
+                    return i.ToString(CultureInfo.InvariantCulture);
+                return LabelAt(XValueOf(_options, series, i));
             }
+
+            /// <summary>What a place on the axis stands for: a category, or the X value in full.</summary>
+            public string LabelAt(double x) => x >= 0 && x < CategoryCount && x == Math.Floor(x)
+                ? _options.XAxis.Categories[(int)x]
+                : ValueLabel(x);
 
             /// <summary>An X value in full: a date, or a number in the axis' label format.</summary>
             public string ValueLabel(double x)
@@ -176,6 +180,11 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 string compact = FormatExactTick(x, _options.DisplayCulture), plain = PlainNumber(x);
                 return plain.Length <= compact.Length ? plain : compact;
             }
+
+            /// <summary>Attribute that tells the script the X value of a point.</summary>
+            public string ValueAttribute(double x) => IsContinuous
+                ? " data-x=\"" + x.ToString("R", CultureInfo.InvariantCulture) + "\""
+                : string.Empty;
 
             /// <summary>The covered range in words for the description, or null when points have no X values.</summary>
             public string? RangeText()
@@ -205,12 +214,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
             /// Labels of a continuous axis with the pixel each one marks. Automatic ones are thinned until
             /// they fit next to each other; those of an explicit tick interval are all drawn.
             /// </summary>
-            public List<(double X, string Text)> Ticks()
+            /// <param name="zoom">How many times the plot is enlarged, which leaves room for finer steps.</param>
+            public List<(double X, string Text)> Ticks(int zoom = 1)
             {
                 if (IsTime) return _hasData || (_options.XAxis.Min.HasValue && _options.XAxis.Max.HasValue)
                     ? TimeTicks() : new List<(double, string)>();
 
-                var values = LinearTicks(Min, Max, _options.XAxis.TickInterval);
+                var values = LinearTicks(Min, Max, _options.XAxis.TickInterval ?? NiceStep((Max - Min) / 5 / zoom));
                 values.RemoveAll(v => Pixel(v) < PaddingLeft - 1 || Pixel(v) > PaddingLeft + _plotWidth + 1);
 
                 string? format = _options.XAxis.LabelFormat;
@@ -423,26 +433,27 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 Width   = width;
             }
 
+            /// <summary>True when the points are placed by X value rather than evenly.</summary>
+            public bool IsByX => _scale.IsContinuous || _series.XValues.Count > 0;
+
             /// <summary>Pixel at the centre of point <paramref name="i"/>; NaN when it has no usable X value.</summary>
             public double Center(int i) => _scale.IsContinuous
                 ? _scale.Pixel(X(i))
                 : _start + _offset + (_series.XValues.Count > 0 ? X(i) : i) * Width;
 
             /// <summary>Left edge of the slot of point <paramref name="i"/>.</summary>
-            public double Left(int i) => _scale.IsContinuous || _series.XValues.Count > 0
+            public double Left(int i) => IsByX
                 ? Center(i) - Width / 2.0
                 : _start + Width * i;
 
             /// <summary>False when point <paramref name="i"/> has no usable X value and cannot be drawn.</summary>
-            public bool Has(int i) => (!_scale.IsContinuous && _series.XValues.Count == 0) || IsFinite(X(i));
+            public bool Has(int i) => !IsByX || IsFinite(X(i));
 
             /// <summary>What point <paramref name="i"/> stands for on the X axis.</summary>
             public string Label(int i) => _scale.Label(_series, i);
 
             /// <summary>Tells the script the X value of a point, so that shared tooltips pair points by it.</summary>
-            public string Attribute(int i) => _scale.IsContinuous
-                ? " data-x=\"" + X(i).ToString("R", CultureInfo.InvariantCulture) + "\""
-                : string.Empty;
+            public string Attribute(int i) => _scale.IsContinuous ? _scale.ValueAttribute(X(i)) : string.Empty;
 
             private double X(int i) => _scale.IsContinuous
                 ? XValueOf(_scale.Options, _series, i)
@@ -464,18 +475,24 @@ namespace TerraFluent.Chart.Reporting.Rendering
         }
 
         /// <summary>
-        /// Index of the point of <paramref name="other"/> that has the same place on the X axis as point
-        /// <paramref name="i"/> of <paramref name="series"/>; −1 when there is none.
+        /// Finds the point of <paramref name="other"/> that has the same place on the X axis as a point of
+        /// <paramref name="series"/>, by index; −1 when there is none.
         /// </summary>
-        private static int PeerIndex(ChartOptions options, Series series, int i, Series other)
+        private static Func<int, int> PeerLookup(ChartOptions options, Series series, Series other)
         {
-            if (series.XValues.Count == 0 && other.XValues.Count == 0) return i < other.Data.Count ? i : -1;
+            if (series.XValues.Count == 0 && other.XValues.Count == 0) return i => i < other.Data.Count ? i : -1;
 
-            double x = XValueOf(options, series, i);
-            if (i < other.Data.Count && XValueOf(options, other, i) == x) return i;   // the usual case
+            var byX = new Dictionary<double, int>();
             for (int j = 0; j < other.Data.Count; j++)
-                if (XValueOf(options, other, j) == x) return j;
-            return -1;
+            {
+                double x = XValueOf(options, other, j);
+                if (IsFinite(x) && !byX.ContainsKey(x)) byX.Add(x, j);
+            }
+            return i =>
+            {
+                double x = XValueOf(options, series, i);
+                return IsFinite(x) && byX.TryGetValue(x, out int j) ? j : -1;
+            };
         }
 
         /// <summary>Number of points of a series that is drawn along the X axis.</summary>
@@ -491,13 +508,16 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
         private enum TimeUnit { Second, Minute, Hour, Day, Week, Month, Year }
 
-        /// <summary>Steps between the labels of a time axis, finest first.</summary>
+        /// <summary>
+        /// Steps between the labels of a time axis, finest first. Half days and fortnights are left out:
+        /// where only those would fit, whole days and months read better.
+        /// </summary>
         private static readonly (TimeUnit Unit, int Count)[] TimeSteps =
         {
             (TimeUnit.Second, 1), (TimeUnit.Second, 5), (TimeUnit.Second, 15), (TimeUnit.Second, 30),
             (TimeUnit.Minute, 1), (TimeUnit.Minute, 5), (TimeUnit.Minute, 15), (TimeUnit.Minute, 30),
-            (TimeUnit.Hour, 1), (TimeUnit.Hour, 3), (TimeUnit.Hour, 6), (TimeUnit.Hour, 12),
-            (TimeUnit.Day, 1), (TimeUnit.Day, 2), (TimeUnit.Week, 1), (TimeUnit.Week, 2),
+            (TimeUnit.Hour, 1), (TimeUnit.Hour, 3), (TimeUnit.Hour, 6),
+            (TimeUnit.Day, 1), (TimeUnit.Day, 2), (TimeUnit.Week, 1),
             (TimeUnit.Month, 1), (TimeUnit.Month, 2), (TimeUnit.Month, 3), (TimeUnit.Month, 6),
             (TimeUnit.Year, 1), (TimeUnit.Year, 2), (TimeUnit.Year, 5), (TimeUnit.Year, 10), (TimeUnit.Year, 20),
             (TimeUnit.Year, 50), (TimeUnit.Year, 100), (TimeUnit.Year, 200), (TimeUnit.Year, 500), (TimeUnit.Year, 1000),

@@ -10,20 +10,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
 {
     public partial class SvgRenderer
     {
-        private static void AppendAnnotations(StringBuilder sb, ChartOptions options,
+        private static void AppendAnnotations(StringBuilder sb, ChartOptions options, XScale xScale,
             int plotWidth, int plotHeight, string clipId)
         {
             bool yLog = IsLog(options.YAxis);
             var (yMin, yMax) = ResolveAxisScale(options);
 
-            var cats = options.XAxis.Categories;
-            bool hasCats = cats != null && cats.Count > 0;
-            double catStep = hasCats ? (double)plotWidth / cats!.Count : 0;
-            var (xMin, xMax) = ResolveNumericXBounds(options);
-
-            double MapX(double x) => hasCats
-                ? PaddingLeft + (x + 0.5) * catStep
-                : PaddingLeft + (x - xMin) / (xMax - xMin) * plotWidth;
+            double MapX(double x) => xScale.Anchor(x);
             double MapY(double y) => PaddingTop + plotHeight - Frac(y, yMin, yMax, yLog) * plotHeight;
 
             bool   _anim  = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
@@ -227,7 +220,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
         // ------------------------------------------------------------------ Candlestick
 
-        private static void AppendCandlestickSeries(StringBuilder sb, Series series, string color,            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
+        private static void AppendCandlestickSeries(StringBuilder sb, Series series, string color,
+            ChartOptions options, XScale xScale, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
             double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             var pts = series.OhlcData;
@@ -235,9 +229,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
             int n = pts.Count;
 
             bool yLog = IsLog(AxisOf(options, series));
-            bool hasCats = options.XAxis.Categories?.Count > 0;
-            int catCount = hasCats ? options.XAxis.Categories!.Count : n;
-            double groupW = (double)plotWidth / catCount;
+            var at = xScale.Slots(series, n);
+            double groupW = at.Width;
             double bodyW  = groupW * 0.5;
             double bodyPad = (groupW - bodyW) / 2.0;
 
@@ -257,12 +250,12 @@ namespace TerraFluent.Chart.Reporting.Rendering
             for (int i = 0; i < n; i++)
             {
                 var p   = pts[i];
-                if (!IsDrawable(p)) continue;
+                if (!IsDrawable(p) || !at.Has(i)) continue;
                 bool up = p.Close >= p.Open;
                 string fill = up ? Escape(upFill) : Escape(downFill);
                 string line = wick ?? fill;
-                double cx  = PaddingLeft + groupW * i + groupW / 2.0;
-                double xL  = PaddingLeft + groupW * i + bodyPad;
+                double cx  = at.Center(i);
+                double xL  = at.Left(i) + bodyPad;
                 double yHi = Y(p.High), yLo = Y(p.Low);
                 double yOpen = Y(p.Open), yClose = Y(p.Close);
                 double bodyTop = Math.Min(yOpen, yClose);
@@ -291,7 +284,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    BeginDataPoint(tooltipLayer, options, i, p.Close, series.Name, CategoryLabel(options, i), up ? upFill : downFill, cx, bodyTop);
+                    BeginDataPoint(tooltipLayer, options, i, p.Close, series.Name, at.Label(i), up ? upFill : downFill, cx, bodyTop, extraAttr: at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, cx, groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(xL)}\" y=\"{F(Math.Min(yHi, yLo))}\" width=\"{F(bodyW)}\" height=\"{F(Math.Max(1.0, Math.Abs(yLo - yHi)))}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, cx, bodyTop, series.Name, p.Close, svgWidth, svgHeight, options, up ? upFill : downFill);
@@ -303,7 +296,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
         // ------------------------------------------------------------------ OHLC
 
         private static void AppendOhlcSeries(StringBuilder sb, Series series, string color,
-            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
+            ChartOptions options, XScale xScale, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
             double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             var pts = series.OhlcData;
@@ -311,9 +304,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
             int n = pts.Count;
 
             bool yLog = IsLog(AxisOf(options, series));
-            bool hasCats = options.XAxis.Categories?.Count > 0;
-            int catCount = hasCats ? options.XAxis.Categories!.Count : n;
-            double groupW = (double)plotWidth / catCount;
+            var at = xScale.Slots(series, n);
+            double groupW = at.Width;
             double tickW  = groupW * 0.25;
 
             double Y(double v) => PaddingTop + plotHeight - Frac(v, yMin, yMax, yLog) * plotHeight;
@@ -329,10 +321,10 @@ namespace TerraFluent.Chart.Reporting.Rendering
             for (int i = 0; i < n; i++)
             {
                 var p   = pts[i];
-                if (!IsDrawable(p)) continue;
+                if (!IsDrawable(p) || !at.Has(i)) continue;
                 bool up = p.Close >= p.Open;
                 string stroke = Escape(up ? upColor : downColor);
-                double cx  = PaddingLeft + groupW * i + groupW / 2.0;
+                double cx  = at.Center(i);
                 double yHi = Y(p.High), yLo = Y(p.Low);
                 double yOpen = Y(p.Open), yClose = Y(p.Close);
 
@@ -361,7 +353,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    BeginDataPoint(tooltipLayer, options, i, p.Close, series.Name, CategoryLabel(options, i), up ? upColor : downColor, cx, yHi);
+                    BeginDataPoint(tooltipLayer, options, i, p.Close, series.Name, at.Label(i), up ? upColor : downColor, cx, yHi, extraAttr: at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, cx, groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(cx - tickW)}\" y=\"{F(Math.Min(yHi, yLo))}\" width=\"{F(tickW * 2)}\" height=\"{F(Math.Max(1.0, Math.Abs(yLo - yHi)))}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, cx, yHi, series.Name, p.Close, svgWidth, svgHeight, options, up ? upColor : downColor);

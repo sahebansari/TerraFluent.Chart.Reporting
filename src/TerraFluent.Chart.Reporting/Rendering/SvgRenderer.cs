@@ -85,7 +85,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // but render no X-axis, so reserving bottom space for rotated tick labels would only shrink
             // the plot (and the pie radius). Only reserve it when a cartesian X-axis is actually drawn.
             bool drawsXAxisLabels = !isBarChart && !AllVisibleSeriesAxisFree(options);
-            if (drawsXAxisLabels && options.XAxis.Categories != null && options.XAxis.Categories.Count > 0)
+            if (drawsXAxisLabels && options.XAxis.Type != AxisType.Time && options.XAxis.Categories != null && options.XAxis.Categories.Count > 0)
             {
                 var cats     = options.XAxis.Categories;
                 double maxLen = 0;
@@ -111,6 +111,18 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 : PaddingBottom;
 
             int plotWidth = svgWidth - PaddingLeft - rightPad;
+            var xScale = new XScale(options, plotWidth);
+            if (xScale.IsContinuous && drawsXAxisLabels && options.XAxis.Visible)
+            {
+                // The outer labels are centred on the plot edges and may need more room than the margins.
+                var (left, right) = LabelOverhang(xScale, svgWidth);
+                if (left > 0 || right > 0)
+                {
+                    PaddingLeft += left;
+                    plotWidth   -= left + right;
+                    xScale = new XScale(options, plotWidth);
+                }
+            }
 
             // ── Title wrapping ──────────────────────────────────────────────────────────────
             // A long title is wrapped to multiple centred lines so it is never cropped; the extra
@@ -171,9 +183,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
             int plotHeight = svgHeight - contentShift - PaddingTop - effectiveBottomPad;
 
             // Data table: extend the SVG canvas downward to fit the table rows.
-            int tableRows = options.DataTable.Visible ? DataTableRowCount(options) : 0;
+            var tableRows = options.DataTable.Visible ? DataTableRows(options, xScale) : new List<DataTableRow>();
             int tableY    = svgHeight;
-            svgHeight    += DataTableHeight(options, tableRows);
+            svgHeight    += DataTableHeight(options, tableRows.Count);
 
             // Range selector: reserve strip height below everything else (Interactive only).
             int rsStripH = 0;
@@ -230,7 +242,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             string descId  = svgId + "-desc";
             sb.AppendLine($"<svg id=\"{svgId}\" xmlns=\"http://www.w3.org/2000/svg\" width=\"{widthAttr}\" height=\"{svgHeight}\" viewBox=\"0 0 {svgWidth} {svgHeight}\" role=\"img\"{langAttr}{dirAttr} aria-labelledby=\"{titleId}\" aria-describedby=\"{descId}\">");
             sb.AppendLine($"  <title id=\"{titleId}\">{Escape(ariaLabel)}</title>");
-            string descText = !string.IsNullOrEmpty(options.AriaDescription) ? options.AriaDescription : BuildAriaDesc(options);
+            string descText = !string.IsNullOrEmpty(options.AriaDescription) ? options.AriaDescription : BuildAriaDesc(options, xScale);
             sb.AppendLine($"  <desc id=\"{descId}\">{Escape(descText)}</desc>");
 
             // --- Embedded styles ---
@@ -301,15 +313,15 @@ sb.AppendLine($"  <rect aria-hidden=\"true\" width=\"{svgWidth}\" height=\"{svgH
             int svgHC = contentShift > 0 ? svgHeight - contentShift : svgHeight;
             // Parliament charts carry their own spatial encoding; skip standard axes.
             if (!isParliamentOnly)
-                AppendAxes(sb, options, svgWidth, svgHC, plotWidth, plotHeight, xAxisTitleY, options.DisplayCulture, svgId);
+                AppendAxes(sb, options, xScale, svgWidth, svgHC, plotWidth, plotHeight, xAxisTitleY, options.DisplayCulture, svgId);
 
             // --- Series (shapes only; tooltips go into tooltip overlay) ---
             var tooltipLayer = new StringBuilder();
-            AppendSeries(sb, options, svgWidth, svgHC, plotWidth, plotHeight, clipId, tooltipLayer);
+            AppendSeries(sb, options, xScale, svgWidth, svgHC, plotWidth, plotHeight, clipId, tooltipLayer);
 
             // --- Annotations (labels / shapes drawn above the series) ---
             if (options.Annotations.Count > 0)
-                AppendAnnotations(sb, options, plotWidth, plotHeight, clipId);
+                AppendAnnotations(sb, options, xScale, plotWidth, plotHeight, clipId);
 
             // --- Tooltip overlay (inside translate group for correct y-coordinates) ---
             if (tooltipLayer.Length > 0)
@@ -335,17 +347,17 @@ sb.AppendLine($"  <rect aria-hidden=\"true\" width=\"{svgWidth}\" height=\"{svgH
 
             // --- Range selector strip (Interactive + Enabled) ---
             if (rsStripH > 0)
-                AppendRangeSelectorStrip(sb, options, svgId, svgWidth, plotWidth, plotHeight, rsStripY + 8, options.RangeSelector.Height);
+                AppendRangeSelectorStrip(sb, options, xScale, svgId, svgWidth, plotWidth, plotHeight, rsStripY + 8, options.RangeSelector.Height);
 
             // --- Drilldown child charts (pre-rendered, hidden until clicked) ---
             AppendDrilldownCharts(sb, options, svgId, svgWidth, svgHeight);
 
             // --- Embedded JS (interactive mode) ---
             if (options.RenderMode == SvgMode.Interactive)
-                AppendInteractiveScript(sb, options, svgId, plotWidth, plotHeight);
+                AppendInteractiveScript(sb, options, xScale, svgId, plotWidth, plotHeight);
 
             // --- Data table (below all other content) ---
-            if (tableRows > 0)
+            if (tableRows.Count > 0)
                 AppendDataTable(sb, options, svgWidth, tableY, tableRows);
 
             // --- Attribution / branding label (corner) ---
@@ -353,6 +365,22 @@ sb.AppendLine($"  <rect aria-hidden=\"true\" width=\"{svgWidth}\" height=\"{svgH
 
             sb.AppendLine("</svg>");
             return sb.ToString();
+        }
+
+        /// <summary>Pixels by which the X-axis labels reach over the left and right edge of the picture.</summary>
+        private static (int Left, int Right) LabelOverhang(XScale xScale, int svgWidth)
+        {
+            const double Margin = 4;
+            double left = 0, right = 0;
+            foreach (var (x, text) in xScale.Ticks())
+            {
+                double half = xScale.LabelWidth(text) / 2 + Margin;
+                left  = Math.Max(left, half - x);
+                right = Math.Max(right, x + half - svgWidth);
+            }
+            // A label that long cannot be shown in full; leave most of the picture to the plot.
+            double most = svgWidth / 5.0;
+            return ((int)Math.Ceiling(Math.Min(left, most)), (int)Math.Ceiling(Math.Min(right, most)));
         }
 
         // Renders the optional attribution / branding label in a chart corner. The label always

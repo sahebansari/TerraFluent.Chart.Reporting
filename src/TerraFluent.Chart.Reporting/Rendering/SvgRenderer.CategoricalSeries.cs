@@ -295,7 +295,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
         // ------------------------------------------------------------------ BoxPlot
 
         private static void AppendBoxPlotSeries(StringBuilder sb, Series series, string color,
-            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
+            ChartOptions options, XScale xScale, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
             double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             var pts = series.BoxPlotData;
@@ -303,9 +303,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
             int n = pts.Count;
 
             bool yLog = IsLog(AxisOf(options, series));
-            bool hasCats = options.XAxis.Categories?.Count > 0;
-            int catCount = hasCats ? options.XAxis.Categories!.Count : n;
-            double groupW = (double)plotWidth / catCount;
+            var at = xScale.Slots(series, n);
+            double groupW = at.Width;
             double boxW   = groupW * 0.5;
             double boxPad = (groupW - boxW) / 2.0;
 
@@ -322,9 +321,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
             for (int i = 0; i < n; i++)
             {
                 var p  = pts[i];
-                if (!IsDrawable(p)) continue;
-                double cx  = PaddingLeft + groupW * i + groupW / 2.0;
-                double xL  = PaddingLeft + groupW * i + boxPad;
+                if (!IsDrawable(p) || !at.Has(i)) continue;
+                double cx  = at.Center(i);
+                double xL  = at.Left(i) + boxPad;
                 double yLo = Y(p.Low), yQ1 = Y(p.Q1), yMed = Y(p.Median), yQ3 = Y(p.Q3), yHi = Y(p.High);
                 double capW = boxW * 0.4;
 
@@ -368,7 +367,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    BeginDataPoint(tooltipLayer, options, i, p.Median, series.Name, CategoryLabel(options, i), color, cx, yMed);
+                    BeginDataPoint(tooltipLayer, options, i, p.Median, series.Name, at.Label(i), color, cx, yMed, extraAttr: at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, cx, groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(xL)}\" y=\"{F(Math.Min(yHi, yLo))}\" width=\"{F(boxW)}\" height=\"{F(Math.Max(1.0, Math.Abs(yLo - yHi)))}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, cx, yMed, series.Name, p.Median, svgWidth, svgHeight, options, color);
@@ -380,7 +379,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
         // ------------------------------------------------------------------ ErrorBar
 
         private static void AppendErrorBarSeries(StringBuilder sb, Series series, string color,
-            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
+            ChartOptions options, XScale xScale, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
             double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
             var pts = series.RangeData;
@@ -388,9 +387,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
             int n = pts.Count;
 
             bool yLog = IsLog(AxisOf(options, series));
-            bool hasCats = options.XAxis.Categories?.Count > 0;
-            int catCount = hasCats ? options.XAxis.Categories!.Count : n;
-            double groupW = (double)plotWidth / catCount;
+            var at = xScale.Slots(series, n);
+            double groupW = at.Width;
             double capW   = groupW * 0.18;
 
             double Y(double v) => PaddingTop + plotHeight - Frac(v, yMin, yMax, yLog) * plotHeight;
@@ -401,8 +399,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
             for (int i = 0; i < n; i++)
             {
                 var p  = pts[i];
-                if (!IsDrawable(p)) continue;
-                double cx  = PaddingLeft + groupW * i + groupW / 2.0;
+                if (!IsDrawable(p) || !at.Has(i)) continue;
+                double cx  = at.Center(i);
                 double yHi = Y(Math.Max(p.Low, p.High));
                 double yLo = Y(Math.Min(p.Low, p.High));
 
@@ -413,7 +411,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 if (options.RenderMode != SvgMode.Static)
                 {
                     string range = TooltipRange(Math.Min(p.Low, p.High), Math.Max(p.Low, p.High), options);
-                    BeginDataPoint(tooltipLayer, options, i, Math.Max(p.Low, p.High), series.Name, CategoryLabel(options, i), color, cx, yHi, range);
+                    BeginDataPoint(tooltipLayer, options, i, Math.Max(p.Low, p.High), series.Name, at.Label(i), color, cx, yHi, range, at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, cx, groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(cx - capW)}\" y=\"{F(Math.Min(yHi, yLo))}\" width=\"{F(capW * 2)}\" height=\"{F(Math.Max(1.0, Math.Abs(yLo - yHi)))}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, cx, yHi, series.Name, Math.Max(p.Low, p.High), svgWidth, svgHeight, options, color, valueText: range);

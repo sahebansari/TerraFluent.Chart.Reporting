@@ -327,6 +327,7 @@ namespace TerraFluent.Chart.Reporting.Models
                 foreach (var tl in s.TargetLines)
                     cs.TargetLines.Add(new TargetLineOptions { Value = tl.Value, Label = tl.Label, Color = tl.Color, LineWidth = tl.LineWidth, DashStyle = tl.DashStyle });
                 cs.Data.AddRange(s.Data);
+                cs.XValues.AddRange(s.XValues);
                 cs.WaterfallTotals.AddRange(s.WaterfallTotals);
                 cs.RangeData.AddRange(s.RangeData);
                 cs.BoxPlotData.AddRange(s.BoxPlotData);

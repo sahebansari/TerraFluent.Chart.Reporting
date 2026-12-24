@@ -669,7 +669,11 @@ namespace TerraFluent.Chart.Reporting.Builder
         /// <exception cref="FormatException">Thrown when <paramref name="format"/> is not a valid date format.</exception>
         public ChartBuilder XAxisTime(string? format = null)
         {
+            if (string.IsNullOrEmpty(format)) format = null;
+            // Reports an invalid format here rather than when the chart is drawn.
+            _ = new DateTime(2000, 1, 1).ToString(format, System.Globalization.CultureInfo.InvariantCulture);
             _options.XAxis.Type = Enums.AxisType.Time;
+            _options.XAxis.DateTimeLabelFormat = format;
             return this;
         }
 
@@ -685,9 +689,10 @@ namespace TerraFluent.Chart.Reporting.Builder
         public ChartBuilder XAxisTime(IEnumerable<DateTime> values, string? format = null)
         {
             if (values == null) throw new ArgumentNullException(nameof(values));
+            var list = new List<DateTime>(values);
             XAxisTime(format);
             _options.XAxis.DateTimeValues.Clear();
-            _options.XAxis.DateTimeValues.AddRange(values);
+            _options.XAxis.DateTimeValues.AddRange(list);
             return this;
         }
 
@@ -991,7 +996,7 @@ namespace TerraFluent.Chart.Reporting.Builder
         {
             if (configure is null) throw new ArgumentNullException(nameof(configure));
             int beforeCount = _options.Series.Count;
-            var builder = new ChartSeriesBuilder(_options.Series, _options.PrimaryChartType);
+            var builder = new ChartSeriesBuilder(_options.Series, _options.XAxis, _options.PrimaryChartType);
             configure(builder);
             if (_globalDataLabels)
                 for (int i = beforeCount; i < _options.Series.Count; i++)
@@ -1058,6 +1063,7 @@ namespace TerraFluent.Chart.Reporting.Builder
         ///   <item>Duplicate X-axis categories</item>
         ///   <item>Negative values in Pie / Donut series</item>
         ///   <item>Broken or out-of-order DateTime sequences</item>
+        ///   <item>Points without a usable X value or date, and joined points that are not in X order</item>
         ///   <item>Values outside [0, 100] in percentage-formatted series</item>
         ///   <item>Completely empty datasets</item>
         ///   <item>Extremely skewed value distributions</item>
@@ -1382,11 +1388,13 @@ namespace TerraFluent.Chart.Reporting.Builder
     public sealed partial class ChartSeriesBuilder
     {
         private readonly List<Series> _series;
+        private readonly Axis         _xAxis;
         private readonly ChartType?   _defaultType;
 
-        internal ChartSeriesBuilder(List<Series> series, ChartType? defaultType = null)
+        internal ChartSeriesBuilder(List<Series> series, Axis xAxis, ChartType? defaultType = null)
         {
             _series      = series;
+            _xAxis       = xAxis;
             _defaultType = defaultType;
         }
 

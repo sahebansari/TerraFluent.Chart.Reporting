@@ -49,14 +49,41 @@ namespace TerraFluent.Chart.Reporting.Builder
             if (points is null) throw new ArgumentNullException(nameof(points));
 
             var series = new Series { Name = name, Type = type };
+            bool dates = false, numbers = false;
             foreach (var p in points)
             {
                 series.XValues.Add(p.X);
                 series.Data.Add(p.Y);
+                if (p.IsDate) dates = true; else numbers = true;
             }
+            PrepareXAxis(name, dates, numbers);
             configure?.Invoke(new SeriesBuilder(series));
             _series.Add(series);
             return this;
+        }
+
+        internal List<Series> AllSeries => _series;
+
+        private bool _datesMadeTimeAxis;
+
+        /// <summary>
+        /// Turns the X axis into a time axis for a series with dates. Numbers and dates on one axis would
+        /// put them tens of thousands of days apart, so that is refused, unless the chart asked for a time
+        /// axis itself and so knows that its numbers count days.
+        /// </summary>
+        internal void PrepareXAxis(string seriesName, bool dates, bool numbers)
+        {
+            bool isTime = _xAxis.Type == AxisType.Time;
+            bool clash = isTime
+                ? numbers && _datesMadeTimeAxis
+                : dates && (numbers || _series.Exists(s => s.XValues.Count > 0));
+            if (clash)
+                throw new ArgumentException($"Series '{seriesName}' puts numbers and dates on the same X axis. Use one of them for all points.");
+
+            if (!dates || isTime) return;
+            if (_xAxis.Type == AxisType.DateTime) _xAxis.DateTimeLabelFormat = null;   // chosen for other labels
+            _xAxis.Type = AxisType.Time;
+            _datesMadeTimeAxis = true;
         }
     }
 }

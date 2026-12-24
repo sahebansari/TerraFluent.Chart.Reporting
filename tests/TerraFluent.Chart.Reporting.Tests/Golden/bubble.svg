@@ -1,6 +1,6 @@
 <svg id="pc-0" xmlns="http://www.w3.org/2000/svg" width="560" height="340" viewBox="0 0 560 340" role="img" aria-labelledby="pc-0-title" aria-describedby="pc-0-desc">
   <title id="pc-0-title">bubble</title>
-  <desc id="pc-0-desc">bubble — Series: A, B.</desc>
+  <desc id="pc-0-desc">bubble — Series: A, B. X axis from 10 to 40.</desc>
   <style>
     #pc-0 text           { font-family: Inter, 'Segoe UI', Arial, sans-serif; }
     #pc-0 .chart-title   { font: bold 16px Inter, 'Segoe UI', Arial, sans-serif; fill: #333333; }

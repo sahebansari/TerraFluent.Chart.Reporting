@@ -11,11 +11,10 @@ namespace TerraFluent.Chart.Reporting.Rendering
     public partial class SvgRenderer
     {
         private static void AppendScatterSeries(StringBuilder sb, Series series, string color,
-            ChartOptions options, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
-            double yMin, double yMax, double step, string clipId, StringBuilder tooltipLayer)
+            ChartOptions options, XScale xScale, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
+            double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
         {
-            bool hasCats = options.XAxis.Categories?.Count > 0;
-            double xOff  = hasCats ? step / 2.0 : (series.Data.Count == 1 ? plotWidth / 2.0 : 0);
+            var at = xScale.Points(series, series.Data.Count);
             bool yLog = IsLog(AxisOf(options, series));
 
             bool   sAnim = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
@@ -28,9 +27,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
             for (int i = 0; i < series.Data.Count; i++)
             {
-                if (series.Data[i] is null) continue;
+                if (series.Data[i] is null || !at.Has(i)) continue;
                 double v  = series.Data[i]!.Value;
-                double px = PaddingLeft + xOff + i * step;
+                double px = at.Center(i);
                 double py = PaddingTop + plotHeight - Frac(v, yMin, yMax, yLog) * plotHeight;
 
                 // Scatter dot shape in sb
@@ -71,8 +70,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 // Tooltip in overlay layer
                 if (options.RenderMode != SvgMode.Static)
                 {
-                    BeginDataPoint(tooltipLayer, options, i, v, series.Name, CategoryLabel(options, i), color, px, py - 14);
-                    AppendHoverBandV(tooltipLayer, options, px, step, plotHeight);
+                    BeginDataPoint(tooltipLayer, options, i, v, series.Name, at.Label(i), color, px, py - 14, extraAttr: at.Attribute(i));
+                    AppendHoverBandV(tooltipLayer, options, px, at.Width, plotHeight);
                     tooltipLayer.AppendLine($"    <circle cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"8\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, px, py - 14, series.Name, v, svgWidth, svgHeight, options,
                         color, PaddingTop, PaddingTop + plotHeight);
@@ -144,7 +143,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             Enums.MarkerSymbol markerSymbol = Enums.MarkerSymbol.Circle,
             bool suppressVisibleMarker = false, string? rsGroupId = null,
             bool hollowMarker = false,
-            double bandWidth = 0, string? bandFill = null, double? rawValue = null)
+            double bandWidth = 0, string? bandFill = null, double? rawValue = null, string xAttr = "")
         {
             if (!markerEnabled && !suppressVisibleMarker) return;
             string rHit = (markerSize + 4).ToString(CultureInfo.InvariantCulture);
@@ -162,7 +161,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             {
                 string rsAttr = rsGroupId != null ? $" data-rspid=\"{Escape(rsGroupId)}\"" : "";
                 BeginDataPoint(tooltipLayer, options, dataIndex, rawValue ?? value, seriesName, xLabel, color, cx, cy - 20,
-                    TooltipValue(value, options), rsAttr);
+                    TooltipValue(value, options), rsAttr + xAttr);
                 // Modern hover highlight band — full-height strip behind the hovered point.
                 if (bandFill != null && bandWidth > 0 && crosshairTop >= 0 && crosshairBottom > crosshairTop)
                     tooltipLayer.AppendLine($"    <rect class=\"hover-band\" x=\"{F(cx - bandWidth / 2)}\" y=\"{F(crosshairTop)}\" width=\"{F(bandWidth)}\" height=\"{F(crosshairBottom - crosshairTop)}\" rx=\"6\" fill=\"{bandFill}\"/>");

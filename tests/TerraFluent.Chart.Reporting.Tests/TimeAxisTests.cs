@@ -296,6 +296,26 @@ public class TimeAxisTests
         Assert.True(x + text.Length * 12 * 0.6 / 2 <= 700, "the last label is cut off");
     }
 
+    /// <summary>Zooming with the range selector moves points by their date, not by their index.</summary>
+    [Fact]
+    public void RangeSelector_KnowsThePositionOfEveryPoint()
+    {
+        string svg = Chart().AsInteractive().RangeSelector(r => r.Enabled = true).Series(s => s.AddLine("s", Points(Day(2026, 5, 1), Day(2026, 5, 2), Day(2026, 5, 11)))).RenderToSvg();
+        Assert.Contains("\"x\":[0,0.1,1]", svg);
+        Assert.Contains("var cats = [];", svg);
+        Assert.Matches("var ticks = \\[\\[\\[0,\"1 May\"\\]", svg);
+        Assert.Contains("-rs-xg\"", svg);
+    }
+
+    /// <summary>The connector joins the bars even when days are missing between them.</summary>
+    [Fact]
+    public void WaterfallConnectors_SpanMissingDays()
+    {
+        var g = Draw(Chart().XAxisTime(new[] { Day(2026, 5, 1), Day(2026, 5, 2), Day(2026, 5, 6) }).Series(s => s.AddWaterfall("s", new double[] { 3, 5, 4 })));
+        var last = g.Elements("line").Last(l => (string?)l.Attribute("stroke-dasharray") == "2,2");
+        Assert.True(Num(last, "x1") - g.Rects[1].Right < g.Rects[1].Width / 2, "starts at the bar before");
+    }
+
     // ── Text ─────────────────────────────────────────────────────────────────
 
     [Fact]
