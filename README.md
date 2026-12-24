@@ -257,8 +257,8 @@ string svg = ChartBuilder.Create()
 
 ```csharp
 .Tooltip(t => t
-    .HeaderFormat("Week: {label}")
-    .PointFormat("Value: {value}"))
+    .HeaderFormat("Week: {x}")
+    .PointFormat("{label}: {value}"))
 ```
 
 ---

@@ -75,7 +75,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 {
                     BeginDataPoint(tooltipLayer, options, idx, val, series.Name, label, stageColor, cx, yTop + stageH / 2);
                     tooltipLayer.AppendLine($"    <path d=\"{trapD}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, cx, yTop + stageH / 2, string.IsNullOrEmpty(label) ? series.Name : label, val, svgWidth, svgHeight, options, stageColor);
+                    AppendTooltip(tooltipLayer, cx, yTop + stageH / 2, string.IsNullOrEmpty(label) ? series.Name : label, label, false, val, svgWidth, svgHeight, options, stageColor);
                     tooltipLayer.AppendLine($"  </g>");
                 }
             }
@@ -151,7 +151,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 {
                     BeginDataPoint(tooltipLayer, options, cell.Index, cell.Value, series.Name, cell.Label, cell.Color, cell.X + cell.W / 2, cell.Y + cell.H / 2);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(cell.X)}\" y=\"{F(cell.Y)}\" width=\"{F(cell.W)}\" height=\"{F(cell.H)}\" class=\"hit-area\" stroke=\"none\" rx=\"2\"/>");
-                    AppendTooltip(tooltipLayer, cell.X + cell.W / 2, cell.Y + cell.H / 2, cell.Label, cell.Value, svgWidth, svgHeight, options, cell.Color);
+                    AppendTooltip(tooltipLayer, cell.X + cell.W / 2, cell.Y + cell.H / 2, cell.Label, cell.Label, false, cell.Value, svgWidth, svgHeight, options, cell.Color);
                     tooltipLayer.AppendLine($"  </g>");
                 }
             }
@@ -286,7 +286,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     var (x, y, v) = verts[k];
                     BeginDataPoint(tooltipLayer, options, k, v, series.Name, CategoryLabel(options, k), color, x, y - 10);
                     tooltipLayer.AppendLine($"    <circle cx=\"{F(x)}\" cy=\"{F(y)}\" r=\"10\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, x, y - 10, series.Name, v, svgWidth, svgHeight, options, color);
+                    AppendTooltip(tooltipLayer, x, y - 10, series.Name, CategoryLabel(options, k), false, v, svgWidth, svgHeight, options, color);
                     tooltipLayer.AppendLine("  </g>");
                 }
             }
@@ -370,7 +370,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     BeginDataPoint(tooltipLayer, options, i, p.Median, series.Name, at.Label(i), color, cx, yMed, extraAttr: at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, cx, groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(xL)}\" y=\"{F(Math.Min(yHi, yLo))}\" width=\"{F(boxW)}\" height=\"{F(Math.Max(1.0, Math.Abs(yLo - yHi)))}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, cx, yMed, series.Name, p.Median, svgWidth, svgHeight, options, color);
+                    AppendTooltip(tooltipLayer, cx, yMed, series.Name, at.Label(i), at.IsContinuous, p.Median, svgWidth, svgHeight, options, color);
                     tooltipLayer.AppendLine("  </g>");
                 }
             }
@@ -414,7 +414,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     BeginDataPoint(tooltipLayer, options, i, Math.Max(p.Low, p.High), series.Name, at.Label(i), color, cx, yHi, range, at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, cx, groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(cx - capW)}\" y=\"{F(Math.Min(yHi, yLo))}\" width=\"{F(capW * 2)}\" height=\"{F(Math.Max(1.0, Math.Abs(yLo - yHi)))}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, cx, yHi, series.Name, Math.Max(p.Low, p.High), svgWidth, svgHeight, options, color, valueText: range);
+                    AppendTooltip(tooltipLayer, cx, yHi, series.Name, at.Label(i), at.IsContinuous, Math.Max(p.Low, p.High), svgWidth, svgHeight, options, color, valueText: range);
                     tooltipLayer.AppendLine("  </g>");
                 }
             }

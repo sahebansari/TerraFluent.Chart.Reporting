@@ -108,7 +108,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     BeginDataPoint(tooltipLayer, options, i, p.Z, series.Name, xScale.ValueLabel(p.X), color, px, py - r - 8,
                         extraAttr: xScale.ValueAttribute(p.X));
                     tooltipLayer.AppendLine($"    <circle cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"{F(r + 4)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, px, py - r - 8, series.Name, p.Z, svgWidth, svgHeight, options,
+                    AppendTooltip(tooltipLayer, px, py - r - 8, series.Name, xScale.ValueLabel(p.X), xScale.IsContinuous, p.Z, svgWidth, svgHeight, options,
                         color, PaddingTop, PaddingTop + plotHeight);
                     tooltipLayer.AppendLine($"  </g>");
                 }
@@ -303,7 +303,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     BeginDataPoint(tooltipLayer, options, i, rawHi, series.Name, at.Label(i), color, x + barW / 2, yTop - 10, range, at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, at.Center(i), groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(x)}\" y=\"{F(yTop)}\" width=\"{F(barW)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, x + barW / 2, yTop - 10, series.Name, rawHi, svgWidth, svgHeight, options,
+                    AppendTooltip(tooltipLayer, x + barW / 2, yTop - 10, series.Name, at.Label(i), at.IsContinuous, rawHi, svgWidth, svgHeight, options,
                         color, PaddingTop, PaddingTop + plotHeight, range);
                     tooltipLayer.AppendLine($"  </g>");
                 }
@@ -388,7 +388,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     string range = TooltipRange(p.Low, p.High, options);
                     BeginDataPoint(tooltipLayer, options, i, p.High, series.Name, at.Label(i), color, hx, hy - 14, range, at.Attribute(i));
                     tooltipLayer.AppendLine($"    <circle cx=\"{F(hx)}\" cy=\"{F(hy)}\" r=\"8\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, hx, hy - 14, series.Name, p.High, svgWidth, svgHeight, options,
+                    AppendTooltip(tooltipLayer, hx, hy - 14, series.Name, at.Label(i), at.IsContinuous, p.High, svgWidth, svgHeight, options,
                         color, PaddingTop, PaddingTop + plotHeight, range);
                     tooltipLayer.AppendLine($"  </g>");
                 }

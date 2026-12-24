@@ -4,6 +4,24 @@ All notable changes to TerraFluent.Chart.Reporting are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **`{x}` in tooltip formats.** `Format`, `HeaderFormat` and `PointFormat` replace it with the category,
+  X value or date of the point.
+
+### Changed
+
+- **Tooltips show the X value.** On a numeric or time X axis, the tooltip of a single point shows its X
+  value or date above the series and value. Tooltips with their own `Format`, `HeaderFormat` or
+  `PointFormat` stay as they are, and so do charts with categories.
+
+### Fixed
+
+- The documented `{series}` token is replaced by the series name instead of being shown as text.
+- The header line of a tooltip is bold, as intended, and the colour square is level with its text.
+
 ## [2.2.0] — 2026-12-24
 
 This release adds API; nothing is removed. Charts that don't use the new API look the same as in

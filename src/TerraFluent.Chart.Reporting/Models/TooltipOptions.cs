@@ -47,21 +47,24 @@ namespace TerraFluent.Chart.Reporting.Models
         // ---- content ----
         /// <summary>
         /// Format template for the tooltip text.
-        /// <c>{label}</c> is replaced by the series/slice name; <c>{value}</c> by the formatted numeric value.
-        /// Default <c>null</c> produces <c>"{label}: {value}"</c>.
+        /// <c>{label}</c> (or <c>{series}</c>) is replaced by the series/slice name, <c>{value}</c> by the
+        /// formatted numeric value and <c>{x}</c> by the category, X value or date of the point.
+        /// Default <c>null</c> produces <c>"{label}: {value}"</c>; on a numeric or time X axis, a header
+        /// line states the X value as well.
         /// </summary>
         public string? Format { get; set; }
 
         /// <summary>
         /// Optional header line shown above the data row.
-        /// Use <c>{label}</c> for the series name and <c>{value}</c> for the point value.
-        /// When <c>null</c> no header row is rendered.
+        /// Takes the same placeholders as <see cref="Format"/>.
+        /// When <c>null</c>, only points on a numeric or time X axis get a header row: their X value,
+        /// unless <see cref="Format"/> or <see cref="PointFormat"/> is set.
         /// </summary>
         public string? HeaderFormat { get; set; }
 
         /// <summary>
         /// Format template for each data-point row when <see cref="HeaderFormat"/> is also set.
-        /// Use <c>{label}</c> and <c>{value}</c> as placeholders.
+        /// Takes the same placeholders as <see cref="Format"/>.
         /// Falls back to <see cref="Format"/> when <c>null</c>.
         /// </summary>
         public string? PointFormat { get; set; }

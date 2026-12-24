@@ -57,7 +57,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     AppendHoverBandV(tooltipLayer, options, cx, step, plotHeight);
                     tooltipLayer.AppendLine($"  <rect x=\"{F(cx - step / 2)}\" y=\"{F(Math.Min(yHi, yLo) - dotR)}\" width=\"{F(step)}\" height=\"{F(hitH)}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, cx, yHi - dotR - 10,
-                        series.Name, ptHi, svgWidth, svgHeight,
+                        series.Name, at.Label(i), at.IsContinuous, ptHi, svgWidth, svgHeight,
                         options, color, PaddingTop, PaddingTop + plotHeight, range);
                     tooltipLayer.AppendLine("  </g>");
                 }
@@ -199,7 +199,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     AppendHoverBandH(tooltipLayer, options, PaddingTop + i * rowH + rowH / 2.0, rowH, plotWidth);
                     tooltipLayer.AppendLine($"  <rect x=\"{F(barX)}\" y=\"{F(barY)}\" width=\"{F(barW)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, barX + barW / 2, barY - 8,
-                        task.Name, task.End - task.Start, svgWidth, svgHeight,
+                        task.Name, task.Name, false, task.End - task.Start, svgWidth, svgHeight,
                         options, barClr, PaddingTop, PaddingTop + plotHeight, span);
                     tooltipLayer.AppendLine("  </g>");
                 }

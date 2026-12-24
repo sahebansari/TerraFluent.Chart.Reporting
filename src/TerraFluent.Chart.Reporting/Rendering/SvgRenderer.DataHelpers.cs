@@ -953,7 +953,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         barX + barW / 2, barY + barH / 2, TooltipValue(v, options));
                     AppendHoverBandH(tooltipLayer, options, PaddingTop + groupH * i + groupH / 2.0, groupH, plotWidth);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(barX)}\" y=\"{F(barY)}\" width=\"{F(barW)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, barX + barW / 2, barY + barH / 2, series.Name, v, svgWidth, svgHeight, options, color);
+                    AppendTooltip(tooltipLayer, barX + barW / 2, barY + barH / 2, series.Name, CategoryLabel(options, i), false, v, svgWidth, svgHeight, options, color);
                     tooltipLayer.AppendLine($"  </g>");
                 }
             }
@@ -1018,7 +1018,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         x + barWidth / 2, y - 8, TooltipValue(v, options), at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, at.Center(i), groupWidth, plotHeight);
                     tooltipLayer.AppendLine($"  <rect x=\"{F(x)}\" y=\"{F(y)}\" width=\"{F(barWidth)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, x + barWidth / 2, y - 8, series.Name, v, svgWidth, svgHeight, options,
+                    AppendTooltip(tooltipLayer, x + barWidth / 2, y - 8, series.Name, at.Label(i), at.IsContinuous, v, svgWidth, svgHeight, options,
                         color, PaddingTop, PaddingTop + plotHeight);
                     tooltipLayer.AppendLine($"  </g>");
                 }

@@ -111,7 +111,8 @@ namespace TerraFluent.Chart.Reporting.Builder
 
         /// <summary>
         /// Sets the tooltip content format template.
-        /// Use <c>{label}</c> for the series/slice name and <c>{value}</c> for the numeric value.
+        /// Use <c>{label}</c> for the series/slice name, <c>{value}</c> for the numeric value and
+        /// <c>{x}</c> for the category, X value or date.
         /// Example: <c>"{label}: ${value}k"</c>
         /// </summary>
         public TooltipBuilder Format(string format)
@@ -123,7 +124,8 @@ namespace TerraFluent.Chart.Reporting.Builder
 
         /// <summary>
         /// Sets an optional header line rendered above the data row in the tooltip.
-        /// Use <c>{label}</c> for the series name and <c>{value}</c> for the point value.
+        /// Use <c>{x}</c> for the category, X value or date, <c>{label}</c> for the series name and
+        /// <c>{value}</c> for the point value.
         /// </summary>
         public TooltipBuilder HeaderFormat(string format)
         {
@@ -134,7 +136,7 @@ namespace TerraFluent.Chart.Reporting.Builder
 
         /// <summary>
         /// Sets the per-point row format when <see cref="HeaderFormat"/> is also configured.
-        /// Use <c>{label}</c> and <c>{value}</c> as placeholders.
+        /// Use <c>{label}</c>, <c>{value}</c> and <c>{x}</c> as placeholders.
         /// </summary>
         public TooltipBuilder PointFormat(string format)
         {

@@ -477,7 +477,9 @@ Passed to the `configure` lambda of every `Add*` method to style that one series
 | Crosshair | `NoCrosshair()`, `CrosshairStyle(string color, int width = 1)` |
 | Behaviour | `EnableShared()`, `EnableFollowPointer()`, `TransitionDuration(double seconds)` |
 
-Format tokens: `{label}`, `{value}`, `{series}`.
+Format tokens: `{label}` or `{series}` for the series or slice name, `{value}`, and `{x}` for the category, X value or date.
+
+On a numeric or time X axis, the tooltip shows the X value on a line above the series and value. Set `Format("{label}: {value}")` to leave it out, or `HeaderFormat("Week of {x}")` to word it yourself. On a category axis, `HeaderFormat("{x}")` adds the category.
 
 ---
 
