@@ -465,6 +465,38 @@ internal static partial class Program
             "ColorByPoint() — every column or bar in its own colour, from the theme palette or a custom list.",
             MultiColorBarsChart));
 
+        charts.Add(Run("105_numeric_x", "Numeric X Axis",
+            "XYPoint \u2014 points are spaced by their X value; two curves and separate measurements share one axis.",
+            NumericXChart));
+
+        charts.Add(Run("106_time_axis", "Time Axis with Gaps",
+            "XYPoint with dates \u2014 days without orders stay empty instead of closing up.",
+            TimeAxisChart));
+
+        charts.Add(Run("107_candles_by_date", "Candlestick by Date",
+            "XAxisTime(dates) with YAxisStartAtZero(false) \u2014 no candles on the weekend.",
+            CandlestickByDateChart));
+
+        charts.Add(Run("108_time_range_selector", "Range Selector on a Time Axis",
+            "RangeSelector(...) \u2014 drag the handles; the date labels get finer while zooming in.",
+            TimeRangeSelectorChart));
+
+        charts.Add(Run("109_bind_objects", "Data Binding",
+            "Bind(orders, b => b.X(o => o.Day)...) \u2014 reads dates and series from a list of objects.",
+            BoundOrdersChart));
+
+        charts.Add(Run("110_stacked_by_x", "Stacked by X Value",
+            "StackNormal() with ShowDataTable() \u2014 series with different X values stack where they meet.",
+            StackedByXChart));
+
+        charts.Add(Run("111_fitted_y_axis", "Fitted Y Axis",
+            "YAxisStartAtZero(false) \u2014 small changes in large values become visible.",
+            FittedYAxisChart));
+
+        charts.Add(Run("112_dates_on_the_chart", "Bands and Lines at Dates",
+            "PlotBands and PlotLines take dates through ToOADate(); the tooltip words its header with {x}.",
+            DateBandsChart));
+
         Console.Write("  Generating index.html ... ");
         try
         {

@@ -6,7 +6,7 @@ A live visual catalogue of every chart type and feature in TerraFluent.Chart.Rep
 
 For copy-paste code behind each chart type, see **[Chart Types](chart-types.md)**.
 
-_Catalogue of 104 charts · generated 2026-12-21 UTC._
+_Catalogue of 112 charts · generated 2026-12-24 UTC._
 
 | # | Chart | What it demonstrates |
 |---|---|---|
@@ -114,4 +114,12 @@ _Catalogue of 104 charts · generated 2026-12-21 UTC._
 | 102 | Grid Lines Toggle | GridLines(false) / HideGridLines() — show or hide the background plot grid. |
 | 103 | Daily Sales (10–31 Oct 2026) | XAxisDateTime(dates, "dd-MMM-yyyy") — 22 days of daily revenue and orders. |
 | 104 | Multi-Colour Bars (ColorByPoint) | ColorByPoint() — every column or bar in its own colour, from the theme palette or a custom list. |
+| 105 | Numeric X Axis | XYPoint — points are spaced by their X value; two curves and separate measurements share one axis. |
+| 106 | Time Axis with Gaps | XYPoint with dates — days without orders stay empty instead of closing up. |
+| 107 | Candlestick by Date | XAxisTime(dates) with YAxisStartAtZero(false) — no candles on the weekend. |
+| 108 | Range Selector on a Time Axis | RangeSelector(...) — drag the handles; the date labels get finer while zooming in. |
+| 109 | Data Binding | Bind(orders, b => b.X(o => o.Day)...) — reads dates and series from a list of objects. |
+| 110 | Stacked by X Value | StackNormal() with ShowDataTable() — series with different X values stack where they meet. |
+| 111 | Fitted Y Axis | YAxisStartAtZero(false) — small changes in large values become visible. |
+| 112 | Bands and Lines at Dates | PlotBands and PlotLines take dates through ToOADate(); the tooltip words its header with {x}. |
 
