@@ -74,8 +74,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 {
                     BeginDataPoint(tooltipLayer, options, i, v, series.Name, at.Label(i), color, px, py - 14, extraAttr: at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, px, at.Width, plotHeight);
-                    tooltipLayer.AppendLine($"    <circle cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"8\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, px, py - 14, series.Name, v, svgWidth, svgHeight, options,
+                    tooltipLayer.AppendLine($"    <circle cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"{F(HitRadius(scR))}\" class=\"hit-area\" stroke=\"none\"/>");
+                    AppendTooltip(tooltipLayer, px, py - 14, series.Name, at.Label(i), at.IsContinuous, v, svgWidth, svgHeight, options,
                         color, PaddingTop, PaddingTop + plotHeight);
                     tooltipLayer.AppendLine($"  </g>");
                 }
@@ -94,6 +94,12 @@ namespace TerraFluent.Chart.Reporting.Rendering
                        && py >= PaddingTop - 0.5 && py <= PaddingTop + plotHeight + 0.5;
             return inside ? string.Empty : $" clip-path=\"url(#{clipId})\"";
         }
+
+        /// <summary>
+        /// Radius of the area in which a dot or bubble reacts to the mouse: its own size, but large
+        /// enough to hit when the mark is small.
+        /// </summary>
+        private static double HitRadius(double markRadius) => Math.Max(8, markRadius);
 
         /// <summary>
         /// Opens the hover group of one data point; the caller closes it. The embedded script reads
@@ -159,7 +165,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double bandWidth = 0, string? bandFill = null, double? rawValue = null, string xAttr = "")
         {
             if (!markerEnabled && !suppressVisibleMarker) return;
-            string rHit = (markerSize + 4).ToString(CultureInfo.InvariantCulture);
+            string rHit = F(HitRadius(markerSize));
             // Shape in sb
             if (!suppressVisibleMarker)
             {
@@ -179,7 +185,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 if (bandFill != null && bandWidth > 0 && crosshairTop >= 0 && crosshairBottom > crosshairTop)
                     tooltipLayer.AppendLine($"    <rect class=\"hover-band\" x=\"{F(cx - bandWidth / 2)}\" y=\"{F(crosshairTop)}\" width=\"{F(bandWidth)}\" height=\"{F(crosshairBottom - crosshairTop)}\" rx=\"6\" fill=\"{bandFill}\"/>");
                 tooltipLayer.AppendLine($"    <circle cx=\"{F(cx)}\" cy=\"{F(cy)}\" r=\"{rHit}\" class=\"hit-area\" stroke=\"none\"/>");
-                AppendTooltip(tooltipLayer, cx, cy - 20, seriesName, value, svgWidth, svgHeight, options,
+                AppendTooltip(tooltipLayer, cx, cy - 20, seriesName, xLabel, xAttr.Length > 0, value, svgWidth, svgHeight, options,
                     color, crosshairTop, crosshairBottom);
                 tooltipLayer.AppendLine($"  </g>");
             }
@@ -314,7 +320,26 @@ namespace TerraFluent.Chart.Reporting.Rendering
             return runs;
         }
 
-        private static void AppendTooltip(StringBuilder sb, double x, double y, string label, double value,
+        /// <summary>Draws the tooltip of one data point into its hover group.</summary>
+        /// <param name="sb">The overlay drawn above all series.</param>
+        /// <param name="x">Tooltip anchor.</param>
+        /// <param name="y">Tooltip anchor.</param>
+        /// <param name="label">Name of the series, or of the slice.</param>
+        /// <param name="category">What the point stands for on the X axis; the <c>{x}</c> token.</param>
+        /// <param name="hasXValue">
+        /// True on a numeric or time axis. A point there may lie between two labels, so the tooltip
+        /// states its X value unless the caller chose a format.
+        /// </param>
+        /// <param name="value">The value.</param>
+        /// <param name="svgWidth">Width of the chart.</param>
+        /// <param name="svgHeight">Height of the chart.</param>
+        /// <param name="options">The chart.</param>
+        /// <param name="seriesColor">Colour of the bullet; none when empty.</param>
+        /// <param name="crosshairTop">Top of the guide line; none when negative.</param>
+        /// <param name="crosshairBottom">Bottom of the guide line; none when negative.</param>
+        /// <param name="valueText">Display text; defaults to the value as the tooltip formats it.</param>
+        private static void AppendTooltip(StringBuilder sb, double x, double y, string label,
+            string category, bool hasXValue, double value,
             int svgWidth, int svgHeight, ChartOptions options,
             string seriesColor = "",
             double crosshairTop = -1, double crosshairBottom = -1, string? valueText = null)
@@ -325,27 +350,18 @@ namespace TerraFluent.Chart.Reporting.Rendering
             string fullValue = valueText ?? TooltipValue(value, options);
 
             // ── Build display lines ───────────────────────────────────────────────────────
-            bool isMultiLine = !string.IsNullOrEmpty(tooltip.HeaderFormat);
-            string headerText = string.Empty;
-            string pointText;
+            string? headerTemplate = tooltip.HeaderFormat;
+            if (string.IsNullOrEmpty(headerTemplate) && hasXValue && tooltip.Format == null && tooltip.PointFormat == null)
+                headerTemplate = "{x}";
+            bool isMultiLine = !string.IsNullOrEmpty(headerTemplate);
+            string headerText = isMultiLine ? Fill(headerTemplate!) : string.Empty;
+            string pointText = Fill((isMultiLine ? tooltip.PointFormat : null) ?? tooltip.Format ?? "{label}: {value}");
 
-            if (isMultiLine)
-            {
-                headerText = tooltip.HeaderFormat!
-                    .Replace("{label}", label)
-                    .Replace("{value}", fullValue);
-                string pointTemplate = tooltip.PointFormat ?? tooltip.Format ?? "{label}: {value}";
-                pointText = pointTemplate
-                    .Replace("{label}", label)
-                    .Replace("{value}", fullValue);
-            }
-            else
-            {
-                string raw = tooltip.Format ?? "{label}: {value}";
-                pointText = raw
-                    .Replace("{label}", label)
-                    .Replace("{value}", fullValue);
-            }
+            string Fill(string template) => template
+                .Replace("{label}", label)
+                .Replace("{series}", label)
+                .Replace("{x}", category)
+                .Replace("{value}", fullValue);
 
             // ── Layout constants ─────────────────────────────────────────────────────────
             bool hasBullet  = !string.IsNullOrEmpty(seriesColor);
@@ -399,7 +415,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             {
                 // Bullet sits on the point text line (single) or second line (multi)
                 double bulletCY = isMultiLine
-                    ? boxY + LineH + (boxH - LineH) / 2.0   // vertically centred on the point row
+                    ? boxY + LineH + 11.0                   // vertically centred on the point row
                     : boxY + boxH / 2.0;
                 double bulletTY = bulletCY - BulletSize / 2.0;
                 sb.AppendLine($"    <rect class=\"tooltip-bullet\" x=\"{F(boxX + pad)}\" y=\"{F(bulletTY)}\" width=\"{BulletSize.ToString("F0", CultureInfo.InvariantCulture)}\" height=\"{BulletSize.ToString("F0", CultureInfo.InvariantCulture)}\" rx=\"2\" fill=\"{Escape(seriesColor)}\"/>");
@@ -413,7 +429,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             {
                 // Header line: bold, no bullet indent (spans full box)
                 double headerX = hasBullet ? boxX + pad : boxX + boxW / 2.0;
-                sb.AppendLine($"    <text class=\"tooltip-text\" x=\"{F(headerX)}\" y=\"{F(boxY + 15.0)}\" text-anchor=\"{textAnchor}\" font-weight=\"bold\">{Escape(headerText)}</text>");
+                sb.AppendLine($"    <text class=\"tooltip-text\" x=\"{F(headerX)}\" y=\"{F(boxY + 15.0)}\" text-anchor=\"{textAnchor}\" style=\"font-weight:bold\">{Escape(headerText)}</text>");
                 // Point line: indented when bullet is shown
                 sb.AppendLine($"    <text class=\"tooltip-text\" x=\"{F(textStartX)}\" y=\"{F(boxY + 15.0 + LineH)}\" text-anchor=\"{textAnchor}\">{Escape(pointText)}</text>");
             }

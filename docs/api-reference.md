@@ -401,7 +401,7 @@ Passed to the `configure` lambda of every `Add*` method to style that one series
 | Method | Description |
 |---|---|
 | `MarkerSize(int radiusPx)` | Marker radius. |
-| `MarkerEnabled(bool enabled = true)` | Show/hide markers. |
+| `MarkerEnabled(bool enabled = true)` | Show/hide markers. Without markers, lines and areas have no tooltips (except lines and splines with a range selector). |
 | `MarkerSymbol(MarkerSymbol symbol)` | `Circle`, `Square`, `Diamond`, `Triangle`, `TriangleDown`. |
 
 ### Thresholds & gaps
@@ -477,7 +477,11 @@ Passed to the `configure` lambda of every `Add*` method to style that one series
 | Crosshair | `NoCrosshair()`, `CrosshairStyle(string color, int width = 1)` |
 | Behaviour | `EnableShared()`, `EnableFollowPointer()`, `TransitionDuration(double seconds)` |
 
-Format tokens: `{label}`, `{value}`, `{series}`.
+Format tokens: `{label}` or `{series}` for the series or slice name, `{value}`, and `{x}` for the category, X value or date.
+
+On a numeric or time X axis, the tooltip shows the X value on a line above the series and value. Set `Format("{label}: {value}")` to leave it out, or `HeaderFormat("Week of {x}")` to word it yourself. On a category axis, `HeaderFormat("{x}")` adds the category. Shared tooltips don't use the formats; they always list the category or X value and every series.
+
+A tooltip opens over the mark itself: the whole column, slice or bubble, and at least 16px across for small dots. Where such areas overlap, the dot nearest to the mouse reacts in Interactive mode; in Animated mode, which has no script, the one drawn last does.
 
 ---
 

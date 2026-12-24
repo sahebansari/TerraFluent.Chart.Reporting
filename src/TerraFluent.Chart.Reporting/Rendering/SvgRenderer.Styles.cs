@@ -59,7 +59,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                         : string.Empty;
 
                     sb.AppendLine($"    {p}.data-point {{ cursor: pointer; -webkit-user-select: none; user-select: none; }}");
-                    sb.AppendLine($"    {p}.tooltip-bg     {{ opacity: 0; transition: opacity {ttDur}s; fill: {Escape(effectiveBg)};{shadowRule} }}");
+                    sb.AppendLine($"    {p}.tooltip-bg     {{ opacity: 0; transition: opacity {ttDur}s; fill: {Escape(effectiveBg)};{shadowRule} pointer-events: none; }}");
                     sb.AppendLine($"    {p}.tooltip-text   {{ opacity: 0; transition: opacity {ttDur}s; fill: {Escape(effectiveTxt)}; font: {ttFont}; pointer-events: none; }}");
                     sb.AppendLine($"    {p}.tooltip-bullet {{ opacity: 0; transition: opacity {ttDur}s; pointer-events: none; }}");
 
@@ -98,7 +98,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 // Hit-area overlay — provides noticeable hover feedback on the underlying visible shape.
                 // fill  : light violet tint overlays the shape on hover.
                 // stroke: vivid violet border outlines the shape edge clearly on any chart colour.
-                // Circle hit-areas (scatter / line dots) also scale up for a clear "pop" ring effect.
+                // A hit-area never grows on hover: it would take the mouse from the points next to it.
                 sb.AppendLine($"    {p}.hit-area {{");
                 sb.AppendLine($"        fill: transparent;");
                 sb.AppendLine($"        stroke: {ApplyAlpha(t.AccentColor, 0)};");
@@ -108,12 +108,11 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 sb.AppendLine($"    {p}.data-point:hover .hit-area {{");
                 sb.AppendLine($"        fill: {ApplyAlpha(t.AccentColor, 0.15)};");
                 sb.AppendLine($"        stroke: {ApplyAlpha(t.AccentColor, 0.50)}; }}");
-                // Circle hit-areas: animate the SVG 'r' geometry property — scales reliably
-                // about the circle's own cx/cy without needing transform-origin hacks.
+                // Dots and bubbles get a bolder ring, which does not react to the mouse itself.
                 sb.AppendLine($"    {p}.data-point circle.hit-area {{");
-                sb.AppendLine($"        r: 8;");
-                sb.AppendLine($"        transition: fill 0.15s ease, stroke 0.15s ease, r 0.15s ease; }}");
-                sb.AppendLine($"    {p}.data-point:hover circle.hit-area {{ r: 13; }}");
+                sb.AppendLine($"        pointer-events: fill;");
+                sb.AppendLine($"        transition: fill 0.15s ease, stroke 0.15s ease, stroke-width 0.15s ease; }}");
+                sb.AppendLine($"    {p}.data-point:hover circle.hit-area {{ stroke-width: 3; }}");
                 // Gauge arc glow on hover
                 sb.AppendLine($"    {p}.gauge-highlight {{ opacity: 0; transition: opacity 0.15s ease; }}");
                 sb.AppendLine($"    {p}.data-point:hover .gauge-highlight {{ opacity: 1; }}");

@@ -109,7 +109,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     tooltipLayer.AppendLine($"    <path d=\"{trackPath}\" fill=\"none\" stroke=\"{ApplyAlpha(options.Theme.AccentColor, 0.55)}\"" +
                         $" stroke-width=\"{F(ringW + 5)}\" stroke-linecap=\"butt\"" +
                         $" pathLength=\"1\" stroke-dasharray=\"{Ratio(frac)} 2\" class=\"gauge-highlight\"/>");
-                AppendTooltip(tooltipLayer, cx, cy - radius, series.Name, value, svgWidth, svgHeight, options, c);
+                AppendTooltip(tooltipLayer, cx, cy - radius, series.Name, string.Empty, false, value, svgWidth, svgHeight, options, c);
                 tooltipLayer.AppendLine($"  </g>");
             }
         }
@@ -234,7 +234,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     tooltipLayer.AppendLine($"            stroke-dasharray=\"{F(circ)} {F(circ)}\" stroke-dashoffset=\"{F(targetOffset)}\"");
                     tooltipLayer.AppendLine($"            transform=\"rotate(-90 {F(cx)} {F(cy)})\" class=\"gauge-highlight\"/>");
                 }
-                AppendTooltip(tooltipLayer, cx, cy - radius - 10, series.Name, value, svgWidth, svgHeight, options, c);
+                AppendTooltip(tooltipLayer, cx, cy - radius - 10, series.Name, string.Empty, false, value, svgWidth, svgHeight, options, c);
                 tooltipLayer.AppendLine($"  </g>");
             }
         }
@@ -442,7 +442,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     BeginDataPoint(tooltipLayer, options, i, v, series.Name, CategoryLabel(options, i), pointColor, barX + barW / 2, barY + barH / 2);
                     AppendHoverBandH(tooltipLayer, options, PaddingTop + groupH * i + groupH / 2.0, groupH, plotWidth);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(barX)}\" y=\"{F(barY)}\" width=\"{F(barW)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, barX + barW / 2, barY + barH / 2, series.Name, v, svgWidth, svgHeight, options, pointColor);
+                    AppendTooltip(tooltipLayer, barX + barW / 2, barY + barH / 2, series.Name, CategoryLabel(options, i), false, v, svgWidth, svgHeight, options, pointColor);
                     tooltipLayer.AppendLine($"  </g>");
                 }
             }

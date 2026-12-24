@@ -433,6 +433,9 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 Width   = width;
             }
 
+            /// <summary>True on a numeric or time axis.</summary>
+            public bool IsContinuous => _scale.IsContinuous;
+
             /// <summary>True when the points are placed by X value rather than evenly.</summary>
             public bool IsByX => _scale.IsContinuous || _series.XValues.Count > 0;
 

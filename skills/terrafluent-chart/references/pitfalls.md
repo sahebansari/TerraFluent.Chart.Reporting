@@ -23,7 +23,9 @@
 | Symptom | Cause | Fix |
 |---|---|---|
 | Blank or partially drawn chart in PDF, email, or `<img>` | Animated/Interactive output relies on SMIL or JS | `.AsStatic()` |
-| Tooltips, export menu, or legend toggle do nothing | Not in Interactive mode, or SVG loaded via `<img>` | `.AsInteractive()` and embed the SVG inline in the DOM |
+| Export menu, legend toggle, or shared tooltips do nothing | Not in Interactive mode, or SVG loaded via `<img>` | `.AsInteractive()` and embed the SVG inline in the DOM |
+| No tooltips | Static mode, SVG loaded via `<img>`, or `cfg.MarkerEnabled(false)` | `.AsAnimated()` or `.AsInteractive()`, inline SVG, markers on |
+| Tooltip shows a date or X value you don't want (2.3+) | Default on a numeric or time X axis | `.Tooltip(t => t.Format("{label}: {value}"))` |
 | Tiny chart when rasterised | Responsive width (`width="100%"`) | `.Size(800, 450)` |
 | Blazor shows escaped markup | String rendered as text | `@((MarkupString)svg)` |
 | Wrong fonts in exported image | `<img>`-loaded SVG can't see page `@font-face` | Use a widely available font: `ChartTheme.Custom(fontFamily: "Segoe UI, Arial, sans-serif")` |

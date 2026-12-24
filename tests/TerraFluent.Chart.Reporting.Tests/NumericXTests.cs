@@ -414,6 +414,56 @@ public class NumericXTests
         Assert.Contains("data-xlabel=\"2026\"", svg);
     }
 
+    private static string[] TooltipLines(string svg)
+        => Regex.Matches(svg, "<text class=\"tooltip-text\"[^>]*>([^<]*)<").Cast<Match>().Select(m => m.Groups[1].Value).ToArray();
+
+    [Fact]
+    public void Tooltips_ShowTheX_AboveTheValue()
+    {
+        string svg = Chart().AsAnimated().Series(s => s.AddLine("s", new XYPoint[] { new(0.5, 1), new(2026, 2) })).RenderToSvg();
+        Assert.Equal(new[] { "0.5", "s: 1", "2026", "s: 2" }, TooltipLines(svg));
+    }
+
+    [Fact]
+    public void Tooltips_ShowTheX_OnEveryTypeThatHasOne()
+    {
+        var p = new XYPoint[] { new(1.5, 1), new(4, 2) };
+        var charts = new Action<ChartSeriesBuilder>[]
+        {
+            s => s.AddSpline("s", p), s => s.AddArea("s", p), s => s.AddColumn("s", p), s => s.AddScatter("s", p),
+            s => s.AddBubble("s", new[] { new BubblePoint(1.5, 1, 1), new BubblePoint(4, 2, 2) })
+        };
+        foreach (var add in charts)
+        {
+            Assert.Equal(new[] { "1.5", "s: 1", "4", "s: 2" }, TooltipLines(Chart().AsAnimated().Series(add).RenderToSvg()));
+        }
+
+        Assert.Equal(new[] { "1.5", "s: 1", "4", "s: 2" },
+            TooltipLines(Chart().AsAnimated().StackNormal().Series(s => s.AddColumn("s", p)).RenderToSvg()));
+    }
+
+    /// <summary>A format chosen by the caller is used as it is.</summary>
+    [Fact]
+    public void Tooltips_KeepTheFormatOfTheCaller()
+    {
+        string Svg(Action<TooltipBuilder> t) => Chart().AsAnimated().Tooltip(t)
+            .Series(s => s.AddLine("s", new XYPoint[] { new(1.5, 1) })).RenderToSvg();
+
+        Assert.Equal(new[] { "s: 1" }, TooltipLines(Svg(t => t.Format("{label}: {value}"))));
+        Assert.Equal(new[] { "s at 1.5 = 1" }, TooltipLines(Svg(t => t.Format("{series} at {x} = {value}"))));
+        Assert.Equal(new[] { "Speed 1.5", "s: 1" }, TooltipLines(Svg(t => t.HeaderFormat("Speed {x}"))));
+    }
+
+    /// <summary>Categories stand right below the mark, so the tooltip only shows them on request.</summary>
+    [Fact]
+    public void Tooltips_ShowTheCategory_OnRequest()
+    {
+        ChartBuilder Quarters() => Chart().AsAnimated().XAxis("", "Q1", "Q2").Series(s => s.AddColumn("s", new double[] { 1, 2 }));
+
+        Assert.Equal(new[] { "s: 1", "s: 2" }, TooltipLines(Quarters().RenderToSvg()));
+        Assert.Equal(new[] { "Q1", "s: 1", "Q2", "s: 2" }, TooltipLines(Quarters().Tooltip(t => t.HeaderFormat("{x}")).RenderToSvg()));
+    }
+
     /// <summary>The script pairs points of a shared tooltip by data-x where there is one.</summary>
     [Fact]
     public void PointsAtTheSameX_ArePairedForSharedTooltips()

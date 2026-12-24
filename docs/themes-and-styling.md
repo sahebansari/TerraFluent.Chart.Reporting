@@ -85,7 +85,7 @@ Every built-in theme — including `Default` — has `ChartTheme.ModernStyle` se
 - Crisper separators between pie/donut slices.
 - Fading (gradient) area-chart fills instead of a flat opacity.
 - Lighter, horizontal-only grid lines.
-- In **Interactive** mode only: a full-height/width **hover band** that highlights the entire category column or row on mouse-over, in addition to the point-level tooltip.
+- In **Animated** and **Interactive** mode: a full-height/width **hover band** that highlights the entire category column or row on mouse-over, in addition to the point-level tooltip.
 
 `ChartTheme.Modern` is a dedicated preset (Material palette on a ghost-white background) for teams that want the modern look front-and-centre, but the styling itself is not tied to that one preset — it is on by default for every theme above.
 
@@ -102,7 +102,7 @@ string svg = ChartBuilder.Create()
     .RenderToSvg();
 ```
 
-With `ModernStyle = false`, columns/bars render with sharp corners and a flat fill, markers render as solid dots, and hover bands are omitted from Interactive output.
+With `ModernStyle = false`, columns/bars render with sharp corners and a flat fill, markers render as solid dots, and hover bands are omitted.
 
 ---
 
@@ -598,6 +598,27 @@ string svg = ChartBuilder.Create()
 ```
 
 **Output:** White box with no triangular pointer, subtle grey border, dark text. Minimal and clean.
+
+**Category, X value or date in the tooltip:**
+
+```csharp
+.Tooltip(t => t
+    .HeaderFormat("Week of {x}")
+    .PointFormat("{label}: {value}")
+    .ValueSuffix("%"))
+```
+
+**Output:** Two lines, e.g. "Week of 16 Mar 2026" in bold above "Present: 87.2%".
+
+| Token | Replaced by |
+|---|---|
+| `{x}` | The category, X value or date of the point |
+| `{label}` or `{series}` | The series name, or the slice name on a pie |
+| `{value}` | The value, with `ValuePrefix`, `ValueSuffix` and `ValueDecimals` applied |
+
+On a numeric or time X axis, the X value is shown above the series and value by default. A point there can lie between two axis labels, so the axis alone doesn't tell where it is. Setting your own `Format`, `HeaderFormat` or `PointFormat` replaces that default.
+
+The formats apply to the tooltip of a single point. A shared tooltip (`EnableShared()`) always lists the category, X value or date, followed by each series and its value.
 
 ---
 

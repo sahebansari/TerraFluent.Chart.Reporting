@@ -19,7 +19,19 @@ A fluent C# library for generating **SVG charts server-side** — zero JavaScrip
 
 ---
 
-## What's New in 2.2
+## What's New in 2.3
+
+- **Tooltips show the X value:** on a numeric or time X axis, a point's tooltip states its X value or date above the series and value.
+- **`{x}` in tooltip formats:** put the category, X value or date where you want it.
+- **Precise hovering:** a tooltip opens only at its own point, bubbles react over their whole surface, and in Interactive mode the nearest dot wins where dots are crowded.
+
+```csharp
+.Tooltip(t => t.HeaderFormat("Week of {x}"))
+```
+
+Tooltips with your own format, and those on charts with categories, keep their content.
+
+### New in 2.2
 
 - **Numeric and time X axes:** points can carry their own X value or date and are spaced by it, so missing days leave a gap. Stacks, tooltips, annotations and the range selector follow along.
 - **Data binding:** `Bind(items, …)` reads categories, dates and series straight from your own objects.
@@ -33,13 +45,13 @@ A fluent C# library for generating **SVG charts server-side** — zero JavaScrip
     .AddColumn("Total", o => o.Total)) // any numeric type
 ```
 
-2.2 adds API without removing any. Bubble charts combined with other series look different. See the [Changelog](https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/CHANGELOG.md) for details.
+Neither version removes any API. Since 2.2, bubble charts combined with other series look different. See the [Changelog](https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/CHANGELOG.md) for details.
 
 ---
 
 ## Table of Contents
 
-- [What's New in 2.2](#whats-new-in-22)
+- [What's New in 2.3](#whats-new-in-23)
 - [Supported Targets](#supported-targets)
 - [Installation](#installation)
 - [Quick Start](#quick-start)
@@ -210,7 +222,7 @@ See [Multi-Colour Bars](https://github.com/sahebansari/TerraFluent.Chart.Reporti
 .Colors("#e63946", "#457b9d", "#2a9d8f")
 ```
 
-Every theme ships with `ModernStyle` on — rounded bar ends, gradient fills, hollow-ring markers, and (in Interactive mode) hover bands. Clone a theme and set `ModernStyle = false` for the classic flat look; see [Modern Styling](https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/docs/themes-and-styling.md#modern-styling).
+Every theme ships with `ModernStyle` on — rounded bar ends, gradient fills, hollow-ring markers, and (in Animated and Interactive mode) hover bands. Clone a theme and set `ModernStyle = false` for the classic flat look; see [Modern Styling](https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/docs/themes-and-styling.md#modern-styling).
 
 ---
 
@@ -257,9 +269,11 @@ string svg = ChartBuilder.Create()
 
 ```csharp
 .Tooltip(t => t
-    .HeaderFormat("Week: {label}")
-    .PointFormat("Value: {value}"))
+    .HeaderFormat("Week: {x}")
+    .PointFormat("{label}: {value}"))
 ```
+
+`{x}` is the category, X value or date, `{label}` the series name, and `{value}` the value. On a numeric or time X axis the tooltip shows the X value without any setup. See [Custom Tooltip Styling](https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/docs/themes-and-styling.md#custom-tooltip-styling).
 
 ---
 

@@ -100,7 +100,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     BeginDataPoint(tooltipLayer, options, i, v, series.Name, at.Label(i), pointColor, x + barWidth / 2, y - 10, extraAttr: at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, at.Center(i), groupWidth, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(x)}\" y=\"{F(y)}\" width=\"{F(barWidth)}\" height=\"{F(barH)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, x + barWidth / 2, y - 10, series.Name, v, svgWidth, svgHeight, options,
+                    AppendTooltip(tooltipLayer, x + barWidth / 2, y - 10, series.Name, at.Label(i), at.IsContinuous, v, svgWidth, svgHeight, options,
                         pointColor, PaddingTop, PaddingTop + plotHeight);
                     tooltipLayer.AppendLine($"  </g>");
                 }
@@ -170,7 +170,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     double ty = cy + radius * 0.65 * Math.Sin(midAngle);
                     BeginDataPoint(tooltipLayer, options, i, v, series.Name, label, color, tx, ty);
                     tooltipLayer.AppendLine($"    <path d=\"{piePathD}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, tx, ty, label, v, svgWidth, svgHeight, options, color);
+                    AppendTooltip(tooltipLayer, tx, ty, label, label, false, v, svgWidth, svgHeight, options, color);
                     tooltipLayer.AppendLine($"  </g>");
                 }
 
@@ -469,7 +469,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     BeginDataPoint(tooltipLayer, options, i, v, series.Name, at.Label(i), barColor, x + barW / 2, yRect - 8, extraAttr: at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, at.Center(i), groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(x)}\" y=\"{F(yRect)}\" width=\"{F(barW)}\" height=\"{F(bH)}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, x + barW / 2, yRect - 8, series.Name, v, svgWidth, svgHeight, options, barColor);
+                    AppendTooltip(tooltipLayer, x + barW / 2, yRect - 8, series.Name, at.Label(i), at.IsContinuous, v, svgWidth, svgHeight, options, barColor);
                     tooltipLayer.AppendLine($"  </g>");
                 }
 

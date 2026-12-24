@@ -58,6 +58,6 @@ Absolute times depend on the machine. Compare runs made on the same machine.
 ## Known remaining cost
 
 In interactive and animated modes every data point carries its own hidden tooltip markup (about
-1.8 KB per point), which dominates both output size and allocations for large series: 5k points
-produce about 9 MB of SVG. `profile` shows this as `System.String` / `System.Char[]`. Replacing it
+1 KB per point), which dominates both output size and allocations for large series: 5k points
+produce about 5 MB of SVG. `profile` shows this as `System.String` / `System.Char[]`. Replacing it
 with a single script-driven tooltip in interactive mode is the largest remaining optimisation.

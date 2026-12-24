@@ -323,6 +323,7 @@ public class TimeAxisTests
     {
         string daily = Chart().AsInteractive().Series(s => s.AddLine("s", Points(Uneven))).RenderToSvg();
         Assert.Contains("data-xlabel=\"31 Dec 2026\"", daily);
+        Assert.Contains(">31 Dec 2026</text>", daily);
 
         string hourly = Chart().AsInteractive().Series(s => s.AddLine("s", Points(Day(2026, 5, 4), Day(2026, 5, 4, 13, 30)))).RenderToSvg();
         Assert.Contains("data-xlabel=\"4 May 2026 00:00\"", hourly);

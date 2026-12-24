@@ -287,7 +287,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     BeginDataPoint(tooltipLayer, options, i, p.Close, series.Name, at.Label(i), up ? upFill : downFill, cx, bodyTop, extraAttr: at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, cx, groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(xL)}\" y=\"{F(Math.Min(yHi, yLo))}\" width=\"{F(bodyW)}\" height=\"{F(Math.Max(1.0, Math.Abs(yLo - yHi)))}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, cx, bodyTop, series.Name, p.Close, svgWidth, svgHeight, options, up ? upFill : downFill);
+                    AppendTooltip(tooltipLayer, cx, bodyTop, series.Name, at.Label(i), at.IsContinuous, p.Close, svgWidth, svgHeight, options, up ? upFill : downFill);
                     tooltipLayer.AppendLine("  </g>");
                 }
             }
@@ -356,7 +356,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     BeginDataPoint(tooltipLayer, options, i, p.Close, series.Name, at.Label(i), up ? upColor : downColor, cx, yHi, extraAttr: at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, cx, groupW, plotHeight);
                     tooltipLayer.AppendLine($"    <rect x=\"{F(cx - tickW)}\" y=\"{F(Math.Min(yHi, yLo))}\" width=\"{F(tickW * 2)}\" height=\"{F(Math.Max(1.0, Math.Abs(yLo - yHi)))}\" class=\"hit-area\" stroke=\"none\"/>");
-                    AppendTooltip(tooltipLayer, cx, yHi, series.Name, p.Close, svgWidth, svgHeight, options, up ? upColor : downColor);
+                    AppendTooltip(tooltipLayer, cx, yHi, series.Name, at.Label(i), at.IsContinuous, p.Close, svgWidth, svgHeight, options, up ? upColor : downColor);
                     tooltipLayer.AppendLine("  </g>");
                 }
             }

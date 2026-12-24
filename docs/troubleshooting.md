@@ -13,7 +13,7 @@ Animation and CSS hover are only emitted in **Animated** or **Interactive** rend
 .AsAnimated()   // SMIL animation + CSS hover, no JS
 ```
 
-### The export menu / tooltips / legend toggle don't work
+### The export menu / legend toggle / shared tooltips don't work
 Those features rely on embedded JavaScript, which is only produced in **Interactive** mode:
 
 ```csharp
@@ -22,6 +22,25 @@ Those features rely on embedded JavaScript, which is only produced in **Interact
 ```
 
 Interactive output is browser-only. For PDF or email, use `.AsStatic()`.
+
+The tooltip of a single point needs no JavaScript and also works in **Animated** mode. If it doesn't show, check that the SVG is inline in the page: a chart loaded with `<img src=…>` doesn't react to the mouse. Lines and areas with `MarkerEnabled(false)` have no tooltips either, except lines and splines on a chart with a range selector.
+
+### My tooltip suddenly shows a date or number above the value
+From 2.3, tooltips on a numeric or time X axis state the X value. To get the old text back, set the format yourself:
+
+```csharp
+.Tooltip(t => t.Format("{label}: {value}"))
+```
+
+### I can't reach a point that lies under another one
+Points at exactly the same place can't be told apart by the mouse. A shared tooltip lists all series at that X value:
+
+```csharp
+.AsInteractive()
+    .Tooltip(t => t.EnableShared())
+```
+
+For points that are only close together, use **Interactive** mode with 2.3 or later: the dot nearest to the mouse reacts.
 
 ### The chart renders but is blank / tiny inside a PDF or email
 PDF and email clients strip `<script>` and often ignore SMIL animation, so a chart that reveals itself via animation can appear empty. Use **Static** mode, which draws everything immediately:

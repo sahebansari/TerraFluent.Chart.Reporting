@@ -2433,4 +2433,244 @@ internal static partial class Program
 
         return $"<div style=\"display:flex;gap:12px;flex-wrap:wrap;justify-content:center\">{columns}{bars}</div>";
     }
+
+    // ================================================================== 105
+
+    private static string NumericXChart() =>
+        ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title("Stopping Distance")
+            .Size(760, 440)
+            .AsInteractive()
+            .XAxis(x => x.Title = "Speed (km/h)")
+            .YAxis(y => y.Title = "Distance (m)")
+            .Series(s => s
+                .AddSpline("Dry road", new XYPoint[] { new(0, 0), new(30, 14), new(50, 28), new(100, 81), new(130, 129) })
+                .AddSpline("Wet road", new XYPoint[] { new(0, 0), new(30, 18), new(50, 38), new(100, 118), new(130, 192) })
+                .AddScatter("Measured", new XYPoint[] { new(42, 25), new(64, 47), new(88, 70), new(115, 150) }))
+            .RenderToSvg();
+
+    // ================================================================== 106
+
+    private static string TimeAxisChart()
+    {
+        static DateTime March(int day) => new(2026, 3, day);
+
+        return ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title("Orders per Day")
+            .Subtitle("Closed on 7 and 8 March")
+            .Size(760, 440)
+            .AsInteractive()
+            .Series(s => s
+                .AddColumn("Online", new XYPoint[] { new(March(5), 12), new(March(6), 17), new(March(9), 9), new(March(10), 20), new(March(11), 15) })
+                .AddColumn("Shop", new XYPoint[] { new(March(5), 8), new(March(6), 11), new(March(9), 14), new(March(10), 6), new(March(11), 10) }))
+            .RenderToSvg();
+    }
+
+    // ================================================================== 107
+
+    private static string CandlestickByDateChart()
+    {
+        var days = new[] { 5, 6, 9, 10, 11, 12, 13, 16, 17 }.Select(d => new DateTime(2026, 3, d)).ToArray();
+
+        return ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title("Share Price")
+            .Size(760, 440)
+            .AsInteractive()
+            .XAxisTime(days)
+            .YAxisStartAtZero(false)
+            .Series(s => s.AddCandlestick("Price", new OhlcPoint[]
+            {
+                new(182, 186, 181, 185), new(185, 188, 184, 184.5), new(184, 185, 179, 180),
+                new(180, 184, 179.5, 183), new(183, 189, 182, 188), new(188, 191, 187, 190),
+                new(190, 190.5, 186, 187), new(187, 193, 186, 192), new(192, 195, 190, 194)
+            }))
+            .RenderToSvg();
+    }
+
+    // ================================================================== 108
+
+    private static string TimeRangeSelectorChart()
+    {
+        // A fixed seed keeps the page the same from run to run.
+        var random = new Random(7);
+        var readings = new List<XYPoint>();
+        var day = new DateTime(2026, 1, 3);
+        double value = 50;
+        for (int i = 0; i < 150; i++)
+        {
+            readings.Add(new XYPoint(day, Math.Round(value, 1)));
+            day = day.AddDays(1 + random.Next(3));
+            value += random.NextDouble() * 10 - 4.6;
+        }
+
+        return ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title("Meter Readings")
+            .Size(900, 460)
+            .AsInteractive()
+            .RangeSelector(r => { r.Enabled = true; r.InitialStart = 0.3; r.InitialEnd = 0.7; })
+            .Series(s => s.AddLine("kWh", readings, cfg => cfg.MarkerEnabled(false).LineWidth(2)))
+            .RenderToSvg();
+    }
+
+    // ================================================================== 109
+
+    private sealed record Order(DateTime Day, decimal Total, int Count);
+
+    private static string BoundOrdersChart()
+    {
+        var orders = new[]
+        {
+            new Order(new DateTime(2026, 3, 2), 1200.5m, 14), new Order(new DateTime(2026, 3, 3), 980m, 11),
+            new Order(new DateTime(2026, 3, 4), 1410m, 17),   new Order(new DateTime(2026, 3, 6), 1630m, 19),
+            new Order(new DateTime(2026, 3, 7), 760m, 8)
+        };
+
+        return ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title("Sales and Order Count")
+            .Size(760, 440)
+            .AsInteractive()
+            .YAxis(y => y.Title = "Sales")
+            .YAxis2(y => y.Title = "Orders")
+            .Tooltip(t => t.EnableShared())
+            .Bind(orders, b => b
+                .X(o => o.Day)
+                .AddColumn("Sales", o => o.Total)
+                .AddLine("Orders", o => o.Count, cfg => cfg.OnSecondaryAxis().LineWidth(3)))
+            .RenderToSvg();
+    }
+
+    // ================================================================== 110
+
+    private static string StackedByXChart() =>
+        ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title("Stock by Delivery")
+            .Size(760, 460)
+            .AsInteractive()
+            .StackNormal()
+            .ShowDataLabels()
+            .ShowDataTable()
+            .XAxis(x => x.Title = "Delivery")
+            .Series(s => s
+                .AddColumn("Books", new XYPoint[] { new(1, 10), new(3, 10), new(4, 7) })
+                .AddColumn("Pens", new XYPoint[] { new(2, 5), new(3, 5), new(4, 9) }))
+            .RenderToSvg();
+
+    // ================================================================== 111
+
+    private static string FittedYAxisChart()
+    {
+        decimal[] prices = { 184.2m, 185.1m, 186.9m, 186.2m, 188.4m, 189.7m, 188.9m, 191.3m };
+        string[] weeks = { "W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8" };
+
+        string Draw(string subtitle, bool startAtZero) => ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title("Weekly Price")
+            .Subtitle(subtitle)
+            .Size(560, 380)
+            .AsInteractive()
+            .XAxis("Week", weeks)
+            .YAxisStartAtZero(startAtZero)
+            .Series(s => s.AddLine("Price", prices))
+            .RenderToSvg();
+
+        return "<div style=\"display:flex;gap:12px;flex-wrap:wrap;justify-content:center\">"
+            + Draw("Default \u2014 starts at zero", true)
+            + Draw("YAxisStartAtZero(false)", false)
+            + "</div>";
+    }
+
+    // ================================================================== 112
+
+    private static string DateBandsChart()
+    {
+        double[] present = { 91, 93.4, 94.5, 94, 94.8, 94.6, 92.1, 92.3, 90.4, 88.9, 87.2, 87.9, 87.4, 87.9, 91, 91.7, 94.1, 94.3 };
+        var weeks = present.Select((value, i) => new XYPoint(new DateTime(2026, 1, 5).AddDays(7 * i), value)).ToArray();
+
+        return ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title("School Attendance")
+            .Size(760, 440)
+            .AsInteractive()
+            .YAxisStartAtZero(false)
+            .YAxisFormat("{value}%")
+            .XAxis(x =>
+            {
+                x.PlotBands.Add(new PlotBand
+                {
+                    From = new DateTime(2026, 3, 1).ToOADate(), To = new DateTime(2026, 3, 20).ToOADate(),
+                    Color = "rgba(249,115,22,0.15)", Label = "Exams"
+                });
+                x.PlotLines.Add(new PlotLine { Value = new DateTime(2026, 4, 14).ToOADate(), Color = "#EC4899", Label = "Holiday" });
+            })
+            .Tooltip(t => t.HeaderFormat("Week of {x}").ValueSuffix("%"))
+            .Series(s => s.AddArea("Present", weeks))
+            .RenderToSvg();
+    }
+
+    // ================================================================== 113
+
+    private static string TooltipXValueChart()
+    {
+        // Left: nothing to configure — points with dates state their date.
+        string dates = ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title("Site Visits")
+            .Subtitle("Default tooltip on a time axis")
+            .Size(560, 380)
+            .AsInteractive()
+            .Series(s => s.AddLine("Visits", new XYPoint[]
+            {
+                new(new DateTime(2026, 3, 1), 120), new(new DateTime(2026, 3, 4), 310),
+                new(new DateTime(2026, 3, 12), 260), new(new DateTime(2026, 3, 20), 190)
+            }))
+            .RenderToSvg();
+
+        // Right: {x} stands for the category here.
+        string categories = ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title("Quarterly Sales")
+            .Subtitle("HeaderFormat(\"{x} 2026\")")
+            .Size(560, 380)
+            .AsInteractive()
+            .XAxis("", "Q1", "Q2", "Q3", "Q4")
+            .Tooltip(t => t.HeaderFormat("{x} 2026").PointFormat("{series}: {value}").ValuePrefix("$").ValueSuffix("k"))
+            .Series(s => s.AddColumn("Sales", new[] { 42, 58, 35, 64 }))
+            .RenderToSvg();
+
+        return $"<div style=\"display:flex;gap:12px;flex-wrap:wrap;justify-content:center\">{dates}{categories}</div>";
+    }
+
+    // ================================================================== 114
+
+    private static string MarksAtTheEdgeChart()
+    {
+        ChartBuilder Chart(string title) => ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title(title)
+            .Size(440, 360)
+            .AsInteractive();
+
+        string bubbles = Chart("Bubbles")
+            .Series(s => s.AddBubble("Campaigns", new BubblePoint[]
+                { new(5, 20, 40), new(23, 35, 90), new(35, 12, 25), new(50, 30, 60), new(50, 35, 20) }))
+            .RenderToSvg();
+
+        string dots = Chart("Scatter Dots")
+            .Series(s => s.AddScatter("Samples", new XYPoint[]
+                { new(0, 0), new(0, 8), new(4, 3), new(7, 10), new(10, 10), new(10, 5) }, cfg => cfg.MarkerSize(8)))
+            .RenderToSvg();
+
+        string dumbbells = Chart("Dumbbells")
+            .XAxis("", "Maths", "Science", "English", "Art")
+            .Series(s => s.AddDumbbell("Score", new RangePoint[] { new(0, 64), new(41, 80), new(52, 71), new(60, 80) }))
+            .RenderToSvg();
+
+        return $"<div style=\"display:flex;gap:12px;flex-wrap:wrap;justify-content:center\">{bubbles}{dots}{dumbbells}</div>";
+    }
 }

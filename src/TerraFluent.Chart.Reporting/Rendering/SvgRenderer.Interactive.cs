@@ -225,6 +225,39 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 sb.AppendLine("    })();");
             }
 
+            // ── Crowded dots ──────────────────────────────────────────────────────────────
+            sb.AppendLine("");
+            sb.AppendLine("    // Where dots are closer together than their hover areas, the one nearest to the mouse reacts.");
+            sb.AppendLine("    (function() {");
+            sb.AppendLine("      var svg = document.currentScript ? document.currentScript.closest('svg') : null;");
+            sb.AppendLine("      if (!svg) { var sc = document.querySelectorAll('svg script'); svg = sc.length ? sc[sc.length-1].closest('svg') : null; }");
+            sb.AppendLine("      if (!svg) return;");
+            sb.AppendLine("      var off = [];");
+            sb.AppendLine("      // Taken out of the layout rather than of pointer-events: only then do browsers look again at");
+            sb.AppendLine("      // what is under a mouse that has stopped.");
+            sb.AppendLine("      function restore() {");
+            sb.AppendLine("        off.forEach(function(c) { c.style.display = ''; });");
+            sb.AppendLine("        off = [];");
+            sb.AppendLine("      }");
+            sb.AppendLine("      function isDot(el) { return el.tagName === 'circle' && el.classList.contains('hit-area'); }");
+            sb.AppendLine("      svg.addEventListener('mousemove', function(e) {");
+            sb.AppendLine("        if (!off.length && !isDot(e.target)) return;");
+            sb.AppendLine("        restore();");
+            sb.AppendLine("        var best = null, min = 0, dots = [];");
+            sb.AppendLine("        document.elementsFromPoint(e.clientX, e.clientY).forEach(function(el) {");
+            sb.AppendLine("          if (!isDot(el) || !svg.contains(el)) return;");
+            sb.AppendLine("          var b = el.getBoundingClientRect();");
+            sb.AppendLine("          var dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2;");
+            sb.AppendLine("          var d = dx * dx + dy * dy;");
+            sb.AppendLine("          dots.push(el);");
+            sb.AppendLine("          if (!best || d < min) { min = d; best = el; }");
+            sb.AppendLine("        });");
+            sb.AppendLine("        off = dots.filter(function(el) { return el !== best; });");
+            sb.AppendLine("        off.forEach(function(c) { c.style.display = 'none'; });");
+            sb.AppendLine("      });");
+            sb.AppendLine("      svg.addEventListener('mouseleave', restore);");
+            sb.AppendLine("    })();");
+
             // ── Data-point accessibility: tabindex, aria-label, keyboard activation ──────
             sb.AppendLine("");
             sb.AppendLine("    (function() {");
