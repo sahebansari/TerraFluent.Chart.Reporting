@@ -4,7 +4,10 @@ All notable changes to TerraFluent.Chart.Reporting are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.3.0] — 2026-12-24
+
+Tooltips on numeric and time X axes now say where a point is. No public type or member is added or
+removed, and Static charts look the same as in 2.2.0.
 
 ### Added
 
@@ -211,6 +214,7 @@ Static, Animated (SMIL) and Interactive (JS). It ships with 18 built-in themes, 
 zero external dependencies, and targets `netstandard2.0`, `netstandard2.1`, `net6.0`, `net8.0` and
 `net10.0`.
 
+[2.3.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.1.1...v2.2.0
 [2.1.1]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/sahebansari/TerraFluent.Chart.Reporting/compare/v2.0.0...v2.1.0

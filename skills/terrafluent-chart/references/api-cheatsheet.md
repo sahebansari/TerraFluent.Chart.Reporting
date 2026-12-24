@@ -1,4 +1,4 @@
-# API cheatsheet (verified against source, v2.2.0)
+# API cheatsheet (verified against source, v2.3.0)
 
 Every method below exists. **If you need something that isn't here, it probably doesn't exist.** Check `ChartBuilder.GetOptions()` (the raw `ChartOptions` model) before inventing an API.
 
@@ -167,7 +167,7 @@ WithDrilldown(ChartOptions child)  WithDrilldown(int dataIndex, ChartOptions chi
 ## Sub-builders
 
 - **LegendBuilder**: `Disable()`, `TopLeft() TopCenter() TopRight() BottomLeft() BottomCenter() BottomRight()`, `AlignLeft/Center/Right()`, `AtTop/AtMiddle/AtBottom()`, `Horizontal() Vertical()`, `Offset(x,y)`, `Padding(int) Margin(int)`, `ItemFontSize(int) ItemFontColor(string) ItemStyle(string css)`, `SymbolSize(w,h) SymbolRadius(int)`, `Border(color,width=1,radius=0)`, `BackgroundColor(string)`
-- **TooltipBuilder**: `Disable()`, `Format / HeaderFormat / PointFormat(string)` (tokens `{label}`/`{series}`, `{value}`, `{x}` = category, X value or date), `ValuePrefix(string) ValueSuffix(string)`, `BackgroundColor TextColor FontSize FontFamily`, `Border(color,width=1,radius=4)`, `Padding HideArrow NoShadow`, `NoCrosshair() CrosshairStyle(color,width=1)`, `EnableShared() EnableFollowPointer() TransitionDuration(double s)`
+- **TooltipBuilder**: `Disable()`, `Format / HeaderFormat / PointFormat(string)` (tokens `{label}`/`{series}`, `{value}`, `{x}` = category, X value or date (2.3+)), `ValuePrefix(string) ValueSuffix(string)`, `BackgroundColor TextColor FontSize FontFamily`, `Border(color,width=1,radius=4)`, `Padding HideArrow NoShadow`, `NoCrosshair() CrosshairStyle(color,width=1)`, `EnableShared() EnableFollowPointer() TransitionDuration(double s)`
 - **AnimationBuilder**: `Duration(int ms | TimeSpan)`, `Linear() EaseIn() EaseOut() EaseInOut() Bounce() Elastic()`
 - **LabelLayoutBuilder**: `Rotation(int) AutoRotate(int max = 90) NoRotation()`, `Wrap(int maxChars = 12) NoWrap()`, `Skip(int n) AutoSkip(bool = true)`, `FontSizeRange(min,max) NoAutoScale()`, `EnableCollisionDetection() DisableCollisionDetection()`, `Stagger(int px = 10) NoStagger() HorizontalPadding(int)`
 - **AnnotationBuilder** (data-space coordinates: category index, axis value): `Label(x,y,text)`, `LabelAbove/LabelBelow(x,y,text,offsetPx=18)`, `LabelLeft/LabelRight(x,y,text,offsetPx=8)`, `Line(x1,y1,x2,y2)`, `Rect(x1,y1,x2,y2)`, `Circle(x,y,radiusPx)`, `SmartLayout()`. Each takes an optional `configure` lambda.

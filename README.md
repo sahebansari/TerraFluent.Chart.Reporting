@@ -19,7 +19,18 @@ A fluent C# library for generating **SVG charts server-side** — zero JavaScrip
 
 ---
 
-## What's New in 2.2
+## What's New in 2.3
+
+- **Tooltips show the X value:** on a numeric or time X axis, a point's tooltip states its X value or date above the series and value.
+- **`{x}` in tooltip formats:** put the category, X value or date where you want it.
+
+```csharp
+.Tooltip(t => t.HeaderFormat("Week of {x}"))
+```
+
+Tooltips with your own format, and those on charts with categories, keep their content.
+
+### New in 2.2
 
 - **Numeric and time X axes:** points can carry their own X value or date and are spaced by it, so missing days leave a gap. Stacks, tooltips, annotations and the range selector follow along.
 - **Data binding:** `Bind(items, …)` reads categories, dates and series straight from your own objects.
@@ -33,13 +44,13 @@ A fluent C# library for generating **SVG charts server-side** — zero JavaScrip
     .AddColumn("Total", o => o.Total)) // any numeric type
 ```
 
-2.2 adds API without removing any. Bubble charts combined with other series look different. See the [Changelog](https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/CHANGELOG.md) for details.
+Neither version removes any API. Since 2.2, bubble charts combined with other series look different. See the [Changelog](https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/CHANGELOG.md) for details.
 
 ---
 
 ## Table of Contents
 
-- [What's New in 2.2](#whats-new-in-22)
+- [What's New in 2.3](#whats-new-in-23)
 - [Supported Targets](#supported-targets)
 - [Installation](#installation)
 - [Quick Start](#quick-start)
