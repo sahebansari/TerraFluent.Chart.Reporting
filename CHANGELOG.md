@@ -22,6 +22,12 @@ removed, and Static charts look the same as in 2.2.0.
 
 ### Fixed
 
+- **Tooltips open only at their point.** The hidden tooltip box of each point also reacted to the mouse,
+  so tooltips opened well above a point and covered the points next to it.
+- **The hover area fits the mark.** Bubbles and large dots react over their whole surface. The area no
+  longer grows on hover, which held on to the point when moving to the next one; the ring gets bolder
+  instead.
+- **Crowded dots.** In Interactive mode, the dot nearest to the mouse reacts where hover areas overlap.
 - The documented `{series}` token is replaced by the series name instead of being shown as text.
 - The header line of a tooltip is bold, as intended, and the colour square is level with its text.
 

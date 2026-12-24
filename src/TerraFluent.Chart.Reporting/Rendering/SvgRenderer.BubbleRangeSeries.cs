@@ -107,7 +107,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     // A bubble has no category; its X position plays that part.
                     BeginDataPoint(tooltipLayer, options, i, p.Z, series.Name, xScale.ValueLabel(p.X), color, px, py - r - 8,
                         extraAttr: xScale.ValueAttribute(p.X));
-                    tooltipLayer.AppendLine($"    <circle cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"{F(r + 4)}\" class=\"hit-area\" stroke=\"none\"/>");
+                    tooltipLayer.AppendLine($"    <circle cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"{F(HitRadius(r))}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, px, py - r - 8, series.Name, xScale.ValueLabel(p.X), xScale.IsContinuous, p.Z, svgWidth, svgHeight, options,
                         color, PaddingTop, PaddingTop + plotHeight);
                     tooltipLayer.AppendLine($"  </g>");

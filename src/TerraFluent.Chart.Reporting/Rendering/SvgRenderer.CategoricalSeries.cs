@@ -285,7 +285,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     if (k >= series.Data.Count || !series.Data[k].HasValue) continue;
                     var (x, y, v) = verts[k];
                     BeginDataPoint(tooltipLayer, options, k, v, series.Name, CategoryLabel(options, k), color, x, y - 10);
-                    tooltipLayer.AppendLine($"    <circle cx=\"{F(x)}\" cy=\"{F(y)}\" r=\"10\" class=\"hit-area\" stroke=\"none\"/>");
+                    tooltipLayer.AppendLine($"    <circle cx=\"{F(x)}\" cy=\"{F(y)}\" r=\"{F(HitRadius(series.MarkerSize ?? 3))}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, x, y - 10, series.Name, CategoryLabel(options, k), false, v, svgWidth, svgHeight, options, color);
                     tooltipLayer.AppendLine("  </g>");
                 }

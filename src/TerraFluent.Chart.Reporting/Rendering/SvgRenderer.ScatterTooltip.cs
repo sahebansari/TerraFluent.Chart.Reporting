@@ -74,7 +74,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 {
                     BeginDataPoint(tooltipLayer, options, i, v, series.Name, at.Label(i), color, px, py - 14, extraAttr: at.Attribute(i));
                     AppendHoverBandV(tooltipLayer, options, px, at.Width, plotHeight);
-                    tooltipLayer.AppendLine($"    <circle cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"8\" class=\"hit-area\" stroke=\"none\"/>");
+                    tooltipLayer.AppendLine($"    <circle cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"{F(HitRadius(scR))}\" class=\"hit-area\" stroke=\"none\"/>");
                     AppendTooltip(tooltipLayer, px, py - 14, series.Name, at.Label(i), at.IsContinuous, v, svgWidth, svgHeight, options,
                         color, PaddingTop, PaddingTop + plotHeight);
                     tooltipLayer.AppendLine($"  </g>");
@@ -94,6 +94,12 @@ namespace TerraFluent.Chart.Reporting.Rendering
                        && py >= PaddingTop - 0.5 && py <= PaddingTop + plotHeight + 0.5;
             return inside ? string.Empty : $" clip-path=\"url(#{clipId})\"";
         }
+
+        /// <summary>
+        /// Radius of the area in which a dot or bubble reacts to the mouse: its own size, but large
+        /// enough to hit when the mark is small.
+        /// </summary>
+        private static double HitRadius(double markRadius) => Math.Max(8, markRadius);
 
         /// <summary>
         /// Opens the hover group of one data point; the caller closes it. The embedded script reads
@@ -159,7 +165,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
             double bandWidth = 0, string? bandFill = null, double? rawValue = null, string xAttr = "")
         {
             if (!markerEnabled && !suppressVisibleMarker) return;
-            string rHit = (markerSize + 4).ToString(CultureInfo.InvariantCulture);
+            string rHit = F(HitRadius(markerSize));
             // Shape in sb
             if (!suppressVisibleMarker)
             {
