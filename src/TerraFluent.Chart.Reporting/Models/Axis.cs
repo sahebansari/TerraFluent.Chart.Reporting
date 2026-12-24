@@ -30,6 +30,14 @@ namespace TerraFluent.Chart.Reporting.Models
         public double? Min { get; set; }
         /// <summary>Maximum value of the axis scale. <c>null</c> = auto-computed from data.</summary>
         public double? Max { get; set; }
+        /// <summary>
+        /// Whether an automatic value-axis range always includes zero. Default <c>true</c>. Set to
+        /// <c>false</c> to fit the range to the data, so small changes in large values stay visible (a
+        /// share price between 180 and 200). Stacked and waterfall charts always include zero, because
+        /// their bars start there. Ignored by an end set through <see cref="Min"/> or <see cref="Max"/>,
+        /// and by logarithmic axes, which never include zero.
+        /// </summary>
+        public bool StartAtZero { get; set; } = true;
         /// <summary>Whether to render the axis line and labels. Default <c>true</c>.</summary>
         public bool Visible { get; set; } = true;
         /// <summary>Whether to draw horizontal/vertical grid lines across the plot area. Default <c>true</c>.</summary>

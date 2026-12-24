@@ -343,10 +343,66 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 return (lo, hi);
             }
 
+            if (!axis.StartAtZero && !HasMarksFromZero(seriesList, stacking) && DataExtent(seriesList) is (double, double) data)
+            {
+                bool bars = seriesList.Exists(s => s.Type == ChartType.Column || s.Type == ChartType.Bar);
+                var (from, to) = RoundOutward(axis.Min ?? data.Min, axis.Max ?? data.Max, axis.TickInterval, bars);
+                from = axis.Min ?? from;
+                to   = axis.Max ?? to;
+                return to > from ? (from, to) : (from, from + 1);
+            }
+
             double min = axis.Min ?? Math.Min(ComputeYMin(seriesList), stackMin);
             double max = axis.Max ?? Math.Max(ComputeYMax(seriesList), stackMax);
             if (Math.Abs(max - min) < double.Epsilon) max = min + 1;
             return (min, max);
+        }
+
+        /// <summary>True when a series has segments that start at zero, which must then be on the axis.</summary>
+        private static bool HasMarksFromZero(List<Series> seriesList, Stacking stacking)
+            => seriesList.Exists(s => s.Type == ChartType.Waterfall || (stacking != Stacking.None && IsStackable(s)));
+
+        /// <summary>Lowest and highest value drawn, or <c>null</c> without any.</summary>
+        private static (double Min, double Max)? DataExtent(List<Series> seriesList)
+        {
+            double min = double.MaxValue, max = double.MinValue;
+            foreach (var s in seriesList)
+                foreach (double v in AxisValues(s))
+                {
+                    if (v < min) min = v;
+                    if (v > max) max = v;
+                }
+            return min <= max ? (min, max) : ((double, double)?)null;
+        }
+
+        /// <summary>
+        /// Widens a range to the multiples of the tick step around it, so that the first and last tick
+        /// are at the ends of the axis. A single value gets one step of room on either side. With
+        /// <paramref name="bars"/>, the end the bars grow from stays clear of the data, so that the
+        /// shortest bar has a length.
+        /// </summary>
+        private static (double Min, double Max) RoundOutward(double min, double max, double? interval, bool bars = false)
+        {
+            if (!(max > min))
+            {
+                double around = interval > 0 ? interval!.Value : NiceStep(Math.Abs(min) / 5);
+                (min, max) = (min - around, min + around);
+            }
+
+            // Widening can make the axis choose a larger step, which needs widening again.
+            double lo = min, hi = max, step = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                double next = interval > 0 ? interval!.Value : NiceStep((hi - lo) / 5);
+                if (next == step) break;
+                step = next;
+                // The tolerance keeps an end that is already a multiple: 0.3 / 0.1 is just under 3.
+                lo = Math.Floor(min / step + 1e-9) * step;
+                hi = Math.Ceiling(max / step - 1e-9) * step;
+            }
+            if (bars && lo > 0 && min - lo < step * 1e-6) lo -= step;
+            if (bars && hi < 0 && hi - max < step * 1e-6) hi += step;
+            return (lo, hi);
         }
 
         /// <summary>

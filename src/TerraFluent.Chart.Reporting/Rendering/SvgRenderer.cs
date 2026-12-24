@@ -44,7 +44,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
         // Readability floor (px) for data labels, including an explicit DataLabel.FontSize.
         private const int MinDataLabelFontPx = 10;
 
-        // Thread-safe counter — ensures every Render() call gets a unique ID,
+        // Thread-safe counter — gives every chart without an Id of its own a unique one,
         // preventing clipPath conflicts when multiple SVGs share one HTML document.
         private static int _renderCounter;
 
@@ -54,7 +54,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
         public string Render(ChartOptions options)
         {
             if (options is null) throw new ArgumentNullException(nameof(options));
+            return Render(options, options.Id ?? "pc-" + System.Threading.Interlocked.Increment(ref _renderCounter)
+                                                               .ToString(CultureInfo.InvariantCulture));
+        }
 
+        /// <summary>Renders with <paramref name="svgId"/> on the root and as the prefix of every other id.</summary>
+        private static string Render(ChartOptions options, string svgId)
+        {
             // Normalise invalid numeric inputs so geometry generation never emits
             // non-SVG tokens like NaN/Infinity.
             options = WithFiniteInputs(options);
@@ -195,8 +201,6 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 }
             }
 
-            string svgId  = "pc-" + System.Threading.Interlocked.Increment(ref _renderCounter)
-                                        .ToString(CultureInfo.InvariantCulture);
             string clipId = svgId + "-clip";
 
             var sb = new StringBuilder();

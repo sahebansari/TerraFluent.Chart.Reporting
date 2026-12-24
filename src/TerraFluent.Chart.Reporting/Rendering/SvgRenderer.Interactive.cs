@@ -1009,7 +1009,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
             // The nested render reassigns the [ThreadStatic] PaddingLeft; restore the parent's
             // value afterwards so the back button and any later parent drawing stay aligned.
             int savedPaddingLeft = PaddingLeft;
-            string childSvg = new SvgRenderer().Render(childOpts);
+            // The child's ids derive from the parent's: unique on the page, and fixed when the parent's are.
+            string childSvg = Render(childOpts, groupId + "-chart");
             PaddingLeft = savedPaddingLeft;
 
             int svgOpen  = childSvg.IndexOf("<svg", StringComparison.Ordinal);
