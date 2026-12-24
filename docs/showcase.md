@@ -6,7 +6,7 @@ A live visual catalogue of every chart type and feature in TerraFluent.Chart.Rep
 
 For copy-paste code behind each chart type, see **[Chart Types](chart-types.md)**.
 
-_Catalogue of 112 charts · generated 2026-12-24 UTC._
+_Catalogue of 114 charts · generated 2026-12-24 UTC._
 
 | # | Chart | What it demonstrates |
 |---|---|---|
@@ -122,4 +122,6 @@ _Catalogue of 112 charts · generated 2026-12-24 UTC._
 | 110 | Stacked by X Value | StackNormal() with ShowDataTable() — series with different X values stack where they meet. |
 | 111 | Fitted Y Axis | YAxisStartAtZero(false) — small changes in large values become visible. |
 | 112 | Bands and Lines at Dates | PlotBands and PlotLines take dates through ToOADate(); the tooltip words its header with {x}. |
+| 113 | Tooltip — X Value and {x} | Hover the points: dates show by default; HeaderFormat("{x} 2026") adds the category on a category axis. |
+| 114 | Marks at the Plot Edge | Bubbles, scatter dots and dumbbell dots on the edge of the plot are drawn whole. |
 

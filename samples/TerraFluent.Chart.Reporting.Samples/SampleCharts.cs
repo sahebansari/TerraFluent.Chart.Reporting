@@ -2612,4 +2612,65 @@ internal static partial class Program
             .Series(s => s.AddArea("Present", weeks))
             .RenderToSvg();
     }
+
+    // ================================================================== 113
+
+    private static string TooltipXValueChart()
+    {
+        // Left: nothing to configure — points with dates state their date.
+        string dates = ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title("Site Visits")
+            .Subtitle("Default tooltip on a time axis")
+            .Size(560, 380)
+            .AsInteractive()
+            .Series(s => s.AddLine("Visits", new XYPoint[]
+            {
+                new(new DateTime(2026, 3, 1), 120), new(new DateTime(2026, 3, 4), 310),
+                new(new DateTime(2026, 3, 12), 260), new(new DateTime(2026, 3, 20), 190)
+            }))
+            .RenderToSvg();
+
+        // Right: {x} stands for the category here.
+        string categories = ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title("Quarterly Sales")
+            .Subtitle("HeaderFormat(\"{x} 2026\")")
+            .Size(560, 380)
+            .AsInteractive()
+            .XAxis("", "Q1", "Q2", "Q3", "Q4")
+            .Tooltip(t => t.HeaderFormat("{x} 2026").PointFormat("{series}: {value}").ValuePrefix("$").ValueSuffix("k"))
+            .Series(s => s.AddColumn("Sales", new[] { 42, 58, 35, 64 }))
+            .RenderToSvg();
+
+        return $"<div style=\"display:flex;gap:12px;flex-wrap:wrap;justify-content:center\">{dates}{categories}</div>";
+    }
+
+    // ================================================================== 114
+
+    private static string MarksAtTheEdgeChart()
+    {
+        ChartBuilder Chart(string title) => ChartBuilder.Create()
+            .Theme(GlobalTheme)
+            .Title(title)
+            .Size(440, 360)
+            .AsInteractive();
+
+        string bubbles = Chart("Bubbles")
+            .Series(s => s.AddBubble("Campaigns", new BubblePoint[]
+                { new(5, 20, 40), new(23, 35, 90), new(35, 12, 25), new(50, 30, 60), new(50, 35, 20) }))
+            .RenderToSvg();
+
+        string dots = Chart("Scatter Dots")
+            .Series(s => s.AddScatter("Samples", new XYPoint[]
+                { new(0, 0), new(0, 8), new(4, 3), new(7, 10), new(10, 10), new(10, 5) }, cfg => cfg.MarkerSize(8)))
+            .RenderToSvg();
+
+        string dumbbells = Chart("Dumbbells")
+            .XAxis("", "Maths", "Science", "English", "Art")
+            .Series(s => s.AddDumbbell("Score", new RangePoint[] { new(0, 64), new(41, 80), new(52, 71), new(60, 80) }))
+            .RenderToSvg();
+
+        return $"<div style=\"display:flex;gap:12px;flex-wrap:wrap;justify-content:center\">{bubbles}{dots}{dumbbells}</div>";
+    }
 }

@@ -497,6 +497,14 @@ internal static partial class Program
             "PlotBands and PlotLines take dates through ToOADate(); the tooltip words its header with {x}.",
             DateBandsChart));
 
+        charts.Add(Run("113_tooltip_x_value", "Tooltip \u2014 X Value and {x}",
+            "Hover the points: dates show by default; HeaderFormat(\"{x} 2026\") adds the category on a category axis.",
+            TooltipXValueChart));
+
+        charts.Add(Run("114_marks_at_the_edge", "Marks at the Plot Edge",
+            "Bubbles, scatter dots and dumbbell dots on the edge of the plot are drawn whole.",
+            MarksAtTheEdgeChart));
+
         Console.Write("  Generating index.html ... ");
         try
         {
