@@ -10,6 +10,57 @@ namespace TerraFluent.Chart.Reporting.Rendering
 {
     public partial class SvgRenderer
     {
+        /// <summary>Highest Z of all bubbles. Sizes are comparable across series, so they share it.</summary>
+        private static double BubbleZMax(ChartOptions options)
+        {
+            double zMax = 0;
+            foreach (var s in options.Series)
+                if (s.Visible && s.Type == ChartType.Bubble)
+                    foreach (var p in s.BubbleData)
+                        if (p.Z > zMax) zMax = p.Z;
+            return zMax > 0 ? zMax : 1;
+        }
+
+        /// <summary>
+        /// Area-proportional sizing: bubble AREA ∝ Z (radius ∝ √Z), the perceptually correct encoding.
+        /// Scaling the radius linearly with Z would make area ∝ Z², exaggerating larger values. Negative Z
+        /// gets the minimum radius.
+        /// </summary>
+        private static double BubbleRadius(double z, double zMax, int plotWidth, int plotHeight)
+        {
+            const double min = 4;
+            double max = Math.Min(plotWidth, plotHeight) * 0.08;
+            return min + Math.Sqrt(Math.Max(0.0, z) / zMax) * (max - min);
+        }
+
+        /// <summary>
+        /// How far bubbles inside the plot reach beyond the space around it: the canvas edge on the left
+        /// and right, and <paramref name="roomAbove"/> pixels above the plot.
+        /// </summary>
+        private static (int Left, int Right, int Top) BubbleOverhang(ChartOptions options, XScale xScale,
+            int svgWidth, int plotWidth, int plotHeight, double roomAbove)
+        {
+            const double gap = 3;   // border and a little air
+            double left = 0, right = 0, top = 0, zMax = BubbleZMax(options);
+            foreach (var s in options.Series)
+            {
+                if (!s.Visible || s.Type != ChartType.Bubble || s.BubbleData.Count == 0) continue;
+                var (yMin, yMax) = ResolveAxisScale(options, s.YAxisIndex);
+                bool yLog = IsLog(AxisOf(options, s));
+                foreach (var p in s.BubbleData)
+                {
+                    double px = xScale.Pixel(p.X);
+                    double py = PaddingTop + plotHeight - Frac(p.Y, yMin, yMax, yLog) * plotHeight;
+                    if (DotClip(px, py, plotWidth, plotHeight, "x").Length > 0) continue;   // stays cut off
+                    double r = BubbleRadius(p.Z, zMax, plotWidth, plotHeight) + gap;
+                    left  = Math.Max(left, r - px);
+                    right = Math.Max(right, px + r - svgWidth);
+                    top   = Math.Max(top, PaddingTop - roomAbove - (py - r));
+                }
+            }
+            return ((int)Math.Ceiling(left), (int)Math.Ceiling(right), (int)Math.Ceiling(top));
+        }
+
         private static void AppendBubbleSeries(StringBuilder sb, Series series, string color,
             ChartOptions options, XScale xScale, int svgWidth, int svgHeight, int plotWidth, int plotHeight,
             double yMin, double yMax, string clipId, StringBuilder tooltipLayer)
@@ -19,16 +70,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
 
             bool yLog = IsLog(AxisOf(options, series));
 
-            // Bubble sizes are comparable across series, so they share one Z maximum.
-            double zMax = 0;
-            foreach (var s in options.Series)
-                if (s.Visible && s.Type == ChartType.Bubble)
-                    foreach (var p in s.BubbleData)
-                        if (p.Z > zMax) zMax = p.Z;
-            if (zMax <= 0) zMax = 1;
-
-            double maxBubbleR = Math.Min(plotWidth, plotHeight) * 0.08;
-            double minBubbleR = 4;
+            double zMax = BubbleZMax(options);
 
             bool   bAnim = options.Animation.Enabled && options.RenderMode != SvgMode.Static;
             string bDur  = bAnim ? Ratio(options.Animation.Duration.TotalSeconds) + "s" : string.Empty;
@@ -42,21 +84,18 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 var p = pts[i];
                 double px = xScale.Pixel(p.X);
                 double py = PaddingTop  + plotHeight - Frac(p.Y, yMin, yMax, yLog) * plotHeight;
-                // Area-proportional sizing: bubble AREA ∝ Z (radius ∝ √Z), the perceptually
-                // correct encoding. Scaling radius linearly with Z would make area ∝ Z²,
-                // exaggerating larger values. Negative Z is clamped to the minimum radius.
-                double zNorm = Math.Sqrt(Math.Max(0.0, p.Z) / zMax);
-                double r     = minBubbleR + zNorm * (maxBubbleR - minBubbleR);
+                double r  = BubbleRadius(p.Z, zMax, plotWidth, plotHeight);
+                string clip = DotClip(px, py, plotWidth, plotHeight, clipId);
 
                 if (bAnim)
                 {
-                    sb.AppendLine($"  <circle clip-path=\"url(#{clipId})\" cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"0\" fill=\"{Escape(color)}\" fill-opacity=\"0.7\" stroke=\"{scStroke}\" stroke-width=\"{scStrokeW}\">");
+                    sb.AppendLine($"  <circle{clip} cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"0\" fill=\"{Escape(color)}\" fill-opacity=\"0.7\" stroke=\"{scStroke}\" stroke-width=\"{scStrokeW}\">");
                     sb.AppendLine($"    <animate attributeName=\"r\" from=\"0\" to=\"{F(r)}\" dur=\"{bDur}\" fill=\"freeze\"{bEase}/>");
                     sb.AppendLine($"  </circle>");
                 }
                 else
                 {
-                    sb.AppendLine($"  <circle clip-path=\"url(#{clipId})\" cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"{F(r)}\" fill=\"{Escape(color)}\" fill-opacity=\"0.7\" stroke=\"{scStroke}\" stroke-width=\"{scStrokeW}\"/>");
+                    sb.AppendLine($"  <circle{clip} cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"{F(r)}\" fill=\"{Escape(color)}\" fill-opacity=\"0.7\" stroke=\"{scStroke}\" stroke-width=\"{scStrokeW}\"/>");
                 }
 
                 if (series.DataLabel.Enabled)

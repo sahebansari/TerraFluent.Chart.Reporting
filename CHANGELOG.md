@@ -7,7 +7,7 @@ uses [Semantic Versioning](https://semver.org/).
 ## [2.2.0] — 2026-12-24
 
 This release adds API; nothing is removed. Charts that don't use the new API look the same as in
-2.1.1, except for the bubble and scatter charts described under Changed and Fixed.
+2.1.1, except for the bubble, scatter and dumbbell charts described under Changed and Fixed.
 
 ### Added
 
@@ -46,7 +46,10 @@ These apply to bubble charts whose X axis has no categories:
 
 ### Fixed
 
-- Scatter dots at the edge of the plot are drawn whole instead of being cut off.
+- Scatter dots, bubbles and dumbbell dots at the edge of the plot are drawn whole instead of being cut
+  off. On tall charts, the plot moves down or gets narrower where a large bubble needs the room, and
+  the SVG can get slightly taller.
+- The X-axis title no longer overlaps the legend when a long chart title wraps.
 
 ## [2.1.1] — 2026-12-21
 

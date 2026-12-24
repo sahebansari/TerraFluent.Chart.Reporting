@@ -39,23 +39,23 @@
   <text class="axis-label" x="490.3" y="260.0" text-anchor="middle" fill="#333333">Jun</text>
   <line class="axis-line" x1="76" y1="244" x2="528" y2="244"/>
   <line x1="113.7" y1="196.8" x2="113.7" y2="233.5" stroke="#7CB5EC" stroke-width="3" stroke-opacity="0.4" clip-path="url(#pc-0-clip)"/>
-  <circle cx="113.7" cy="233.5" r="7.0" fill="#7CB5EC" fill-opacity="0.4" clip-path="url(#pc-0-clip)"/>
-  <circle cx="113.7" cy="196.8" r="7.0" fill="#7CB5EC" clip-path="url(#pc-0-clip)"/>
+  <circle cx="113.7" cy="233.5" r="7.0" fill="#7CB5EC" fill-opacity="0.4"/>
+  <circle cx="113.7" cy="196.8" r="7.0" fill="#7CB5EC"/>
   <line x1="189.0" y1="175.9" x2="189.0" y2="223.0" stroke="#7CB5EC" stroke-width="3" stroke-opacity="0.4" clip-path="url(#pc-0-clip)"/>
-  <circle cx="189.0" cy="223.0" r="7.0" fill="#7CB5EC" fill-opacity="0.4" clip-path="url(#pc-0-clip)"/>
-  <circle cx="189.0" cy="175.9" r="7.0" fill="#7CB5EC" clip-path="url(#pc-0-clip)"/>
+  <circle cx="189.0" cy="223.0" r="7.0" fill="#7CB5EC" fill-opacity="0.4"/>
+  <circle cx="189.0" cy="175.9" r="7.0" fill="#7CB5EC"/>
   <line x1="264.3" y1="149.7" x2="264.3" y2="207.3" stroke="#7CB5EC" stroke-width="3" stroke-opacity="0.4" clip-path="url(#pc-0-clip)"/>
-  <circle cx="264.3" cy="207.3" r="7.0" fill="#7CB5EC" fill-opacity="0.4" clip-path="url(#pc-0-clip)"/>
-  <circle cx="264.3" cy="149.7" r="7.0" fill="#7CB5EC" clip-path="url(#pc-0-clip)"/>
+  <circle cx="264.3" cy="207.3" r="7.0" fill="#7CB5EC" fill-opacity="0.4"/>
+  <circle cx="264.3" cy="149.7" r="7.0" fill="#7CB5EC"/>
   <line x1="339.7" y1="128.7" x2="339.7" y2="191.6" stroke="#7CB5EC" stroke-width="3" stroke-opacity="0.4" clip-path="url(#pc-0-clip)"/>
-  <circle cx="339.7" cy="191.6" r="7.0" fill="#7CB5EC" fill-opacity="0.4" clip-path="url(#pc-0-clip)"/>
-  <circle cx="339.7" cy="128.7" r="7.0" fill="#7CB5EC" clip-path="url(#pc-0-clip)"/>
+  <circle cx="339.7" cy="191.6" r="7.0" fill="#7CB5EC" fill-opacity="0.4"/>
+  <circle cx="339.7" cy="128.7" r="7.0" fill="#7CB5EC"/>
   <line x1="415.0" y1="113.0" x2="415.0" y2="175.9" stroke="#7CB5EC" stroke-width="3" stroke-opacity="0.4" clip-path="url(#pc-0-clip)"/>
-  <circle cx="415.0" cy="175.9" r="7.0" fill="#7CB5EC" fill-opacity="0.4" clip-path="url(#pc-0-clip)"/>
-  <circle cx="415.0" cy="113.0" r="7.0" fill="#7CB5EC" clip-path="url(#pc-0-clip)"/>
+  <circle cx="415.0" cy="175.9" r="7.0" fill="#7CB5EC" fill-opacity="0.4"/>
+  <circle cx="415.0" cy="113.0" r="7.0" fill="#7CB5EC"/>
   <line x1="490.3" y1="92.0" x2="490.3" y2="160.1" stroke="#7CB5EC" stroke-width="3" stroke-opacity="0.4" clip-path="url(#pc-0-clip)"/>
-  <circle cx="490.3" cy="160.1" r="7.0" fill="#7CB5EC" fill-opacity="0.4" clip-path="url(#pc-0-clip)"/>
-  <circle cx="490.3" cy="92.0" r="7.0" fill="#7CB5EC" clip-path="url(#pc-0-clip)"/>
+  <circle cx="490.3" cy="160.1" r="7.0" fill="#7CB5EC" fill-opacity="0.4"/>
+  <circle cx="490.3" cy="92.0" r="7.0" fill="#7CB5EC"/>
   <rect x="243.8" y="282.0" width="12" height="12" rx="2" fill="#7CB5EC"/>
   <text class="legend-label" x="261.8" y="292.0" fill="#333333">Before/after</text>
 </svg>

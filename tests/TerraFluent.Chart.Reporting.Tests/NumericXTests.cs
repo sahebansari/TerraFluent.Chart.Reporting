@@ -347,6 +347,63 @@ public class NumericXTests
         }
     }
 
+    [Fact]
+    public void DumbbellDots_AreWholeAtTheEdge()
+    {
+        string svg = Chart().AsStatic().Series(s => s.AddDumbbell("s", new RangePoint[] { new(0, 5), new(3, 8) })).RenderToSvg();
+        Assert.Empty(Regex.Matches(svg, "<circle [^>]*clip-path="));
+    }
+
+    /// <summary>Bubbles are whole, on the canvas and clear of the header, however large the chart is.</summary>
+    [Theory]
+    [InlineData(640, 360, false)]
+    [InlineData(1400, 1000, false)]
+    [InlineData(1400, 1000, true)]
+    public void Bubbles_AreWholeAtTheEdge(int width, int height, bool topLegend)
+    {
+        var chart = ChartBuilder.Create().Size(width, height).AsStatic().Title("T").Subtitle("S").Series(s => s
+            .AddBubble("s", new BubblePoint[] { new(0, 0, 5), new(20, 35, 5), new(10, 20, 1) }));
+        if (topLegend) chart.Legend(l => l.AtTop());
+        string svg = chart.RenderToSvg();
+        var g = SvgGeometry.Parse(svg);
+
+        Assert.Empty(Regex.Matches(svg, "<circle [^>]*clip-path="));
+        Assert.All(g.Circles, c => Assert.InRange(c.Cx, c.R, width - c.R));
+        SamePixel(g.X(20), g.Circles[1].Cx);
+        SamePixel(g.Y(20), g.Circles[2].Cy);
+        var shift = Regex.Match(svg, @"translate\(0,(\d+)\)");
+        double moved = shift.Success ? int.Parse(shift.Groups[1].Value) : 0;
+        Assert.True(g.Circles[1].Cy + moved - g.Circles[1].R > 62, "clear of the subtitle");
+    }
+
+    /// <summary>The axis title stays above the legend when the plot moves down for a wrapped title or a bubble.</summary>
+    [Fact]
+    public void AxisTitle_StaysAboveTheLegend_WhenThePlotMovesDown()
+    {
+        string longTitle = string.Join(" ", Enumerable.Repeat("A long title that wraps", 9));
+        foreach (var chart in new[]
+        {
+            ChartBuilder.Create().Size(640, 400).Title(longTitle).Series(s => s.AddLine("L", new double[] { 1, 2 })),
+            ChartBuilder.Create().Size(640, 400).Title(longTitle).Series(s => s.AddBar("L", new double[] { 1, 2 })).YAxis(y => y.Title = "Axis"),
+            ChartBuilder.Create().Size(1400, 1000).Title("T").Subtitle("S").Series(s => s.AddBubble("L", new BubblePoint[] { new(0, 0, 5), new(20, 35, 5) })),
+        })
+        {
+            string svg = chart.AsStatic().XAxis(x => x.Title = "Axis").RenderToSvg();
+            var g = SvgGeometry.Parse(svg);
+            double shift = int.Parse(Regex.Match(svg, @"translate\(0,(\d+)\)").Groups[1].Value);
+            double title = g.Texts("axis-title").Where(t => t.Attribute("transform") == null).Max(t => Num(t, "y")) + shift;
+            Assert.True(title < Num(g.Texts("legend-label").Single(), "y") - 10, $"axis title at {title}");
+        }
+    }
+
+    [Fact]
+    public void Bubbles_OutsideTheAxis_AreStillCutOff()
+    {
+        string svg = Chart().AsStatic().XAxis(x => { x.Min = 0; x.Max = 10; }).Series(s => s
+            .AddBubble("s", new BubblePoint[] { new(5, 5, 1), new(10.1, 5, 1) })).RenderToSvg();
+        Assert.Single(Regex.Matches(svg, "<circle [^>]*clip-path="));
+    }
+
     // ── Text ─────────────────────────────────────────────────────────────────
 
     [Fact]

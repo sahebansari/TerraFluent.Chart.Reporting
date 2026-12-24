@@ -36,9 +36,10 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 // Connector
                 sb.AppendLine($"  <line x1=\"{F(cx)}\" y1=\"{F(yHi)}\" x2=\"{F(cx)}\" y2=\"{F(yLo)}\" stroke=\"{Escape(color)}\" stroke-width=\"3\" stroke-opacity=\"0.4\" clip-path=\"url(#{clipId})\"/>");
                 // Low dot (faded)
-                sb.AppendLine($"  <circle cx=\"{F(cx)}\" cy=\"{F(yLo)}\" r=\"{F(dotR)}\" fill=\"{Escape(color)}\" fill-opacity=\"0.4\" clip-path=\"url(#{clipId})\"/>");
+                string clipLo = DotClip(cx, yLo, plotWidth, plotHeight, clipId), clipHi = DotClip(cx, yHi, plotWidth, plotHeight, clipId);
+                sb.AppendLine($"  <circle cx=\"{F(cx)}\" cy=\"{F(yLo)}\" r=\"{F(dotR)}\" fill=\"{Escape(color)}\" fill-opacity=\"0.4\"{clipLo}/>");
                 // High dot (solid)
-                sb.AppendLine($"  <circle cx=\"{F(cx)}\" cy=\"{F(yHi)}\" r=\"{F(dotR)}\" fill=\"{Escape(color)}\" clip-path=\"url(#{clipId})\"/>");
+                sb.AppendLine($"  <circle cx=\"{F(cx)}\" cy=\"{F(yHi)}\" r=\"{F(dotR)}\" fill=\"{Escape(color)}\"{clipHi}/>");
 
                 if (series.DataLabel.Enabled)
                 {

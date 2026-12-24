@@ -182,6 +182,23 @@ namespace TerraFluent.Chart.Reporting.Rendering
             int contentShift = topLegendOffset + titleExtraH;
             int plotHeight = svgHeight - contentShift - PaddingTop - effectiveBottomPad;
 
+            // Large bubbles at the edge of the plot need more room than the margins. The plot moves; its
+            // axes keep their range.
+            if (options.Series.Exists(s => s.Visible && s.Type == ChartType.Bubble))
+            {
+                double headerEnd = !string.IsNullOrEmpty(options.Subtitle?.Text) ? 66 : titleLines.Count > 0 ? 48 : 0;
+                double roomAbove = topLegendOffset > 0 ? 10 : PaddingTop - headerEnd;
+                var (left, right, top) = BubbleOverhang(options, xScale, svgWidth, plotWidth, plotHeight, roomAbove);
+                if (left > 0 || right > 0)
+                {
+                    PaddingLeft += left;
+                    plotWidth   -= left + right;
+                    xScale = new XScale(options, plotWidth);
+                }
+                contentShift += top;
+                svgHeight    += top;
+            }
+
             // Data table: extend the SVG canvas downward to fit the table rows.
             var tableRows = options.DataTable.Visible ? DataTableRows(options, xScale) : new List<DataTableRow>();
             int tableY    = svgHeight;
@@ -209,7 +226,8 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 {
                     int xTickH_ = labelVertH > 0 ? labelVertH + 14 : 20;
                     // baseline sits 20 px below the tick-label area (8 gap + 12 for ascent).
-                    xAxisTitleY = PaddingTop + contentShift + plotHeight + xTickH_ + 20;
+                    // Relative to the translate group, which adds contentShift.
+                    xAxisTitleY = PaddingTop + plotHeight + xTickH_ + 20;
                 }
             }
 

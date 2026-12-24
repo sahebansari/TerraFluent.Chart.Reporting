@@ -77,9 +77,10 @@ internal sealed class SvgGeometry
 
     // ── Marks ─────────────────────────────────────────────────────────────────
 
-    /// <summary>Series circles (bubbles, annotation circles): everything clipped to the plot.</summary>
+    /// <summary>Bubbles, and circles clipped to the plot such as annotations.</summary>
     internal List<(double Cx, double Cy, double R)> Circles =>
-        Clipped("circle").Select(c => (Num(c, "cx"), Num(c, "cy"), Num(c, "r"))).ToList();
+        _root.Descendants(Svg + "circle")
+            .Where(c => c.Attribute("clip-path") != null || (string?)c.Attribute("fill-opacity") == "0.7").Select(c => (Num(c, "cx"), Num(c, "cy"), Num(c, "r"))).ToList();
 
     /// <summary>Every circle of the drawing, clipped to the plot or not: dots, bubbles, line markers.</summary>
     internal List<(double Cx, double Cy, double R)> Dots =>

@@ -32,10 +32,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 double px = at.Center(i);
                 double py = PaddingTop + plotHeight - Frac(v, yMin, yMax, yLog) * plotHeight;
 
-                // A dot on the edge of the plot is drawn whole; one beyond an explicit axis end is cut off.
-                bool inside = px >= PaddingLeft - 0.5 && px <= PaddingLeft + plotWidth + 0.5
-                           && py >= PaddingTop - 0.5 && py <= PaddingTop + plotHeight + 0.5;
-                string clip = inside ? string.Empty : $" clip-path=\"url(#{clipId})\"";
+                string clip = DotClip(px, py, plotWidth, plotHeight, clipId);
 
                 // Scatter dot shape in sb
                 int scR = series.MarkerSize ?? 5;
@@ -86,6 +83,17 @@ namespace TerraFluent.Chart.Reporting.Rendering
         }
 
         // ------------------------------------------------------------------ helpers
+
+        /// <summary>
+        /// Clip attribute of a dot or bubble centred at the given pixel. One on the edge of the plot is
+        /// drawn whole and gets none; one beyond an explicit axis end is cut off.
+        /// </summary>
+        private static string DotClip(double px, double py, int plotWidth, int plotHeight, string clipId)
+        {
+            bool inside = px >= PaddingLeft - 0.5 && px <= PaddingLeft + plotWidth + 0.5
+                       && py >= PaddingTop - 0.5 && py <= PaddingTop + plotHeight + 0.5;
+            return inside ? string.Empty : $" clip-path=\"url(#{clipId})\"";
+        }
 
         /// <summary>
         /// Opens the hover group of one data point; the caller closes it. The embedded script reads
