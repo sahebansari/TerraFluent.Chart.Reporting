@@ -85,7 +85,7 @@ string svg = ChartBuilder.Create()
     .RenderToSvg();
 ```
 
-**Output:** The SVG includes `<style>` blocks with `:hover` transitions and a `<script>` section that highlights the hovered data point and shows a tooltip pop-up. The tooltip is rendered with CSS positioning inside the SVG's foreignObject.
+**Output:** The SVG includes a `<style>` block whose `:hover` rules highlight the hovered data point and show its tooltip, and a `<script>` section for everything CSS can't do: legend toggle, shared tooltips, click handlers, export, and picking the nearest dot where dots are crowded. The tooltips themselves are plain SVG shapes and text.
 
 ---
 
@@ -589,7 +589,7 @@ A `null` in a data array is treated as a missing value — the chart skips that 
 
 Rendering is fast for typical charts: a small column chart takes well under 1 ms. For large or dense data:
 
-- **Prefer `Static` mode for big series.** In Animated and Interactive modes every data point carries its own hover tooltip markup, about 1.8 KB per point, so a 5,000-point interactive line produces about 9 MB of SVG. Static output is several times smaller and faster to render and to display.
+- **Prefer `Static` mode for big series.** In Animated and Interactive modes every data point carries its own hover tooltip markup, about 1 KB per point, so a 5,000-point interactive line produces about 5 MB of SVG. Static output is about ten times smaller and faster to render and to display.
 - **Data labels scale linearly.** Collision-aware placement uses a spatial index: a 2,000-point labelled line renders in about 150 ms. Labels on thousands of points are rarely readable, though; label a single series or rely on tooltips.
 - **Stream large output.** `RenderToStream` / `RenderToStreamAsync` encode through a small buffer instead of allocating one byte array the size of the SVG.
 - **Thin the data before charting.** 50,000 points in a 700px-wide plot can't be told apart. Downsample on the server first.

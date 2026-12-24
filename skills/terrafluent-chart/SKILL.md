@@ -54,8 +54,8 @@ Read [references/chart-selection.md](references/chart-selection.md) to map the i
 | Destination | Call | Why |
 |---|---|---|
 | PDF, print, email, image conversion, unknown consumer, file on disk | `.AsStatic()` | No JS, no CSS hover, no animation; renders everywhere |
-| Blazor component, inline SVG in a page | `.AsAnimated()` (library default) | SMIL + CSS only, no JS |
-| Stand-alone browser dashboard needing tooltips, legend toggle, export menu, drill-down | `.AsInteractive()` | Embeds `<script>`; **browser-only** |
+| Blazor component, inline SVG in a page | `.AsAnimated()` (library default) | SMIL + CSS only, no JS; tooltips of single points work |
+| Stand-alone browser dashboard needing shared tooltips, legend toggle, export menu, drill-down | `.AsInteractive()` | Embeds `<script>`; **browser-only** |
 
 `ShowExportMenu`, `OnPointClick`, `RangeSelector`, and `WithDrilldown` only work in Interactive mode.
 

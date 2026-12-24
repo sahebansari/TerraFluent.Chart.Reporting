@@ -40,7 +40,7 @@
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>
-    <PackageReleaseNotes>2.3.0 — Tooltips show the X value or date of a point on numeric and time X axes, and the new {x} token puts the category, X value or date into any tooltip format. No API is removed. New in 2.2: numeric and time X axes, Bind(), any numeric type, a fitted Y axis and fixed ids. Full notes: https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/CHANGELOG.md</PackageReleaseNotes>
+    <PackageReleaseNotes>2.3.0 — Tooltips show the X value or date of a point on numeric and time X axes, and the new {x} token puts the category, X value or date into any tooltip format. Tooltips open only at their own point, and the nearest dot reacts where dots are crowded. No API is removed. New in 2.2: numeric and time X axes, Bind(), any numeric type, a fitted Y axis and fixed ids. Full notes: https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/CHANGELOG.md</PackageReleaseNotes>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 

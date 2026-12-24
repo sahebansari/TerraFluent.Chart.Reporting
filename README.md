@@ -23,6 +23,7 @@ A fluent C# library for generating **SVG charts server-side** — zero JavaScrip
 
 - **Tooltips show the X value:** on a numeric or time X axis, a point's tooltip states its X value or date above the series and value.
 - **`{x}` in tooltip formats:** put the category, X value or date where you want it.
+- **Precise hovering:** a tooltip opens only at its own point, bubbles react over their whole surface, and in Interactive mode the nearest dot wins where dots are crowded.
 
 ```csharp
 .Tooltip(t => t.HeaderFormat("Week of {x}"))
@@ -221,7 +222,7 @@ See [Multi-Colour Bars](https://github.com/sahebansari/TerraFluent.Chart.Reporti
 .Colors("#e63946", "#457b9d", "#2a9d8f")
 ```
 
-Every theme ships with `ModernStyle` on — rounded bar ends, gradient fills, hollow-ring markers, and (in Interactive mode) hover bands. Clone a theme and set `ModernStyle = false` for the classic flat look; see [Modern Styling](https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/docs/themes-and-styling.md#modern-styling).
+Every theme ships with `ModernStyle` on — rounded bar ends, gradient fills, hollow-ring markers, and (in Animated and Interactive mode) hover bands. Clone a theme and set `ModernStyle = false` for the classic flat look; see [Modern Styling](https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/docs/themes-and-styling.md#modern-styling).
 
 ---
 
@@ -271,6 +272,8 @@ string svg = ChartBuilder.Create()
     .HeaderFormat("Week: {x}")
     .PointFormat("{label}: {value}"))
 ```
+
+`{x}` is the category, X value or date, `{label}` the series name, and `{value}` the value. On a numeric or time X axis the tooltip shows the X value without any setup. See [Custom Tooltip Styling](https://github.com/sahebansari/TerraFluent.Chart.Reporting/blob/master/docs/themes-and-styling.md#custom-tooltip-styling).
 
 ---
 

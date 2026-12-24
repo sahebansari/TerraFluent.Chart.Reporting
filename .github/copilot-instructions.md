@@ -11,7 +11,7 @@ src/TerraFluent.Chart.Reporting/   ← main library
   Models/     ChartOptions, Series, Axis, Legend, ChartTitle, AnimationOptions
   Rendering/  ISvgRenderer, SvgRenderer  (SVG string generation)
   Enums/      ChartType, SvgMode, Easing
-tests/TerraFluent.Chart.Reporting.Tests/  ← xUnit tests (net8.0)
+tests/TerraFluent.Chart.Reporting.Tests/  ← xUnit tests (net6.0, net8.0, net10.0)
 ```
 
 ## Conventions
@@ -23,7 +23,7 @@ tests/TerraFluent.Chart.Reporting.Tests/  ← xUnit tests (net8.0)
 - Multi-targeting: avoid APIs not available in `netstandard2.0` without `#if` guards.
 
 ## Supported Chart Types
-Line, Spline, Bar/Column, Area, Pie, Scatter, Waterfall, Gauge, DataRing — via `SeriesBuilder.AddLine/AddColumn/AddArea/AddPie/AddScatter/AddWaterfall/AddGauge/AddDataRing`.
+26 types, each with its own `Add…` method inside `.Series(s => …)`, for example `AddLine`, `AddColumn`, `AddPie`, `AddCandlestick`. See `docs/chart-types.md` for the full list.
 
 ## Render Modes
 | Mode        | CSS Hover | JS | Safe for     |

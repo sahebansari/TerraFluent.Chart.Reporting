@@ -76,7 +76,8 @@ TerraFluent.Chart.Reporting
 │   ├── IChartBuilder         ← interface for DI / test doubles
 │   ├── SeriesBuilder         ← per-series config inside .Series(s => s.AddLine(...))
 │   ├── LegendBuilder         ← .Legend(l => l.AtBottom().AlignCenter())
-│   ├── TooltipBuilder        ← .Tooltip(t => t.Format("{label}: {value}"))
+│   ├── BoundSeriesBuilder    ← .Bind(items, b => b.X(o => o.Date).AddLine(...))
+│   ├── TooltipBuilder        ← .Tooltip(t => t.HeaderFormat("{x}"))
 │   └── AnimationBuilder      ← .Animation(a => a.EaseInOut())
 ├── Models/
 │   ├── ChartOptions          ← raw options snapshot
@@ -86,6 +87,7 @@ TerraFluent.Chart.Reporting
 │   ├── Axis                  ← X or Y axis config
 │   ├── DataLabelOptions      ← .DataLabel.Show().Format("…")
 │   ├── DonutCenterOptions    ← .DonutCenter.Show().Title("Total")
+│   ├── XYPoint(X,Y)          ← point at a numeric X value or date
 │   ├── BubblePoint(X,Y,Z)    ← bubble chart data point
 │   ├── RangePoint(Low,High)  ← column/area range data point
 │   └── HeatmapPoint(Col,Row,Value) ← heatmap cell
