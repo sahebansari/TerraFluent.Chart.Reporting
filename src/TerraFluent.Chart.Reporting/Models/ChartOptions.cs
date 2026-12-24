@@ -360,6 +360,7 @@ namespace TerraFluent.Chart.Reporting.Models
         {
             dst.Title          = src.Title;
             dst.Type           = src.Type;
+            dst.IsTimeBecauseOfDates = src.IsTimeBecauseOfDates;
             dst.Min            = src.Min;
             dst.Max            = src.Max;
             dst.StartAtZero    = src.StartAtZero;

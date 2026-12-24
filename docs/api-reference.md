@@ -292,7 +292,7 @@ These overloads space the points by their own X value, a number or a date, inste
 }))
 ```
 
-Mixing numbers and dates in one `Series(…)` call throws `ArgumentException`. Avoid it across calls too: numbers added in a later call than the dates are read as days.
+Use either numbers or dates for the whole chart: mixing them throws `ArgumentException`, also across `Series(…)` calls and with bubble series. The exception is an axis you set to time yourself, with `XAxisTime(…)`: numbers are then read as dates in days, as `DateTime.ToOADate()` returns them.
 
 ### Single-value series
 

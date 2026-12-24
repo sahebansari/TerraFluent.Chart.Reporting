@@ -32,6 +32,11 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 double px = at.Center(i);
                 double py = PaddingTop + plotHeight - Frac(v, yMin, yMax, yLog) * plotHeight;
 
+                // A dot on the edge of the plot is drawn whole; one beyond an explicit axis end is cut off.
+                bool inside = px >= PaddingLeft - 0.5 && px <= PaddingLeft + plotWidth + 0.5
+                           && py >= PaddingTop - 0.5 && py <= PaddingTop + plotHeight + 0.5;
+                string clip = inside ? string.Empty : $" clip-path=\"url(#{clipId})\"";
+
                 // Scatter dot shape in sb
                 int scR = series.MarkerSize ?? 5;
                 string scRs = scR.ToString(CultureInfo.InvariantCulture);
@@ -39,13 +44,13 @@ namespace TerraFluent.Chart.Reporting.Rendering
                 {
                     if (sAnim)
                     {
-                        sb.AppendLine($"  <circle clip-path=\"url(#{clipId})\" cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"0\" fill=\"{Escape(color)}\" stroke=\"{scStroke}\" stroke-width=\"{scStrokeW}\">");
+                        sb.AppendLine($"  <circle{clip} cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"0\" fill=\"{Escape(color)}\" stroke=\"{scStroke}\" stroke-width=\"{scStrokeW}\">");
                         sb.AppendLine($"    <animate attributeName=\"r\" from=\"0\" to=\"{scRs}\" dur=\"{sDur}\" fill=\"freeze\"{sEase}/>");
                         sb.AppendLine($"  </circle>");
                     }
                     else
                     {
-                        sb.AppendLine($"  <circle clip-path=\"url(#{clipId})\" cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"{scRs}\" fill=\"{Escape(color)}\" stroke=\"{scStroke}\" stroke-width=\"{scStrokeW}\"/>");
+                        sb.AppendLine($"  <circle{clip} cx=\"{F(px)}\" cy=\"{F(py)}\" r=\"{scRs}\" fill=\"{Escape(color)}\" stroke=\"{scStroke}\" stroke-width=\"{scStrokeW}\"/>");
                     }
                 }
                 else
@@ -54,7 +59,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     double scStrokeWv = series.BorderWidth > 0 ? series.BorderWidth : 1.5;
                     if (sAnim)
                     {
-                        string shape = MarkerShape(series.MarkerSymbol, px, py, scR, Escape(color), scStroke, scStrokeWv, $" clip-path=\"url(#{clipId})\" opacity=\"0\"");
+                        string shape = MarkerShape(series.MarkerSymbol, px, py, scR, Escape(color), scStroke, scStrokeWv, clip + " opacity=\"0\"");
                         // Insert the animate child before the self-closing slash.
                         shape = shape.Substring(0, shape.Length - 2) + ">";
                         sb.AppendLine("  " + shape);
@@ -64,7 +69,7 @@ namespace TerraFluent.Chart.Reporting.Rendering
                     }
                     else
                     {
-                        AppendMarkerShape(sb.Append("  "), series.MarkerSymbol, px, py, scR, Escape(color), scStroke, scStrokeWv, $" clip-path=\"url(#{clipId})\"").AppendLine();
+                        AppendMarkerShape(sb.Append("  "), series.MarkerSymbol, px, py, scR, Escape(color), scStroke, scStrokeWv, clip).AppendLine();
                     }
                 }
                 // Tooltip in overlay layer

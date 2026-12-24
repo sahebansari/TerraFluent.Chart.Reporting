@@ -13,7 +13,19 @@ namespace TerraFluent.Chart.Reporting.Models
         /// Scale type for the axis. <see cref="Enums.AxisType.Linear"/> (default) spaces ticks evenly;
         /// <see cref="Enums.AxisType.Logarithmic"/> spaces them by base-10 logarithm.
         /// </summary>
-        public Enums.AxisType Type { get; set; } = Enums.AxisType.Linear;
+        public Enums.AxisType Type
+        {
+            get => _type;
+            set { _type = value; IsTimeBecauseOfDates = false; }
+        }
+        private Enums.AxisType _type = Enums.AxisType.Linear;
+
+        /// <summary>
+        /// The axis became a time axis because a series has dates, not because the chart asked for one.
+        /// Plain numbers are then refused as X values. Setting <see cref="Type"/> clears it.
+        /// </summary>
+        internal bool IsTimeBecauseOfDates { get; set; }
+
         /// <summary>Ordered list of string labels for each category tick on the axis.</summary>
         public List<string> Categories { get; set; } = new List<string>();
         /// <summary>

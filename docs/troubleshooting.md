@@ -138,7 +138,7 @@ This applies to every number drawn on the chart: axis ticks, data labels, toolti
 | `ArgumentOutOfRangeException` on `MarkerSize` | Size ≤ 0 | Pass a positive radius. |
 | `ArgumentException` on `XAxisFormat` | Empty/whitespace format | Provide a non-empty format string. |
 | `FormatException` on `XAxisTime` | Invalid .NET date format | Use a valid format, e.g. `"d MMM yyyy"`. |
-| `ArgumentException`: "puts numbers and dates on the same X axis" | `XYPoint` data mixes numbers and dates | Use one of them for all points. |
+| `ArgumentException`: "puts numbers and dates on the same X axis" | `XYPoint` data mixes numbers and dates, or dates are combined with a bubble series | Use one of them for all points. |
 | `ArgumentException` on `Id` | Id starts with a digit or contains other characters | Use letters, digits, `-` and `_`, starting with a letter or `_`. |
 | `InvalidOperationException` on `Bind` | `X()` used with a type that has no X axis, such as Bar or Pie | Leave out `X()`, or bind that series separately. |
 | `ArgumentException` on `ChartTheme.Custom(colors: [])` | Empty palette array | Provide at least one colour, or pass `null`. |

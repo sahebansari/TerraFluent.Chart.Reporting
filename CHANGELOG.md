@@ -20,6 +20,7 @@ the same as in 2.1.1, except for the bubble charts described under Changed.
   - `XAxisTime(dates)` gives the dates for series that only have values. It works with every vertical
     chart type, including candlestick, waterfall, range and box-plot charts.
   - `XAxisTime(format)` sets the label format.
+  - Mixing numbers and dates on one axis throws an `ArgumentException`.
   - `XAxisDateTime()` still spaces its points evenly.
 - **The whole chart follows X.** Stacks, shared tooltips and the data table match points by X value.
   Plot bands, plot lines, annotations, trend lines and the range selector use the same scale.
@@ -42,6 +43,10 @@ These apply to bubble charts whose X axis has no categories:
   width and didn't match the axis. Give them `XYPoint` data to place them.
 - **Axis labels.** The X axis is labelled even when no tick interval is set.
 - **Description.** The accessible description states the range of the X axis.
+
+### Fixed
+
+- Scatter dots at the edge of the plot are drawn whole instead of being cut off.
 
 ## [2.1.1] — 2026-12-21
 

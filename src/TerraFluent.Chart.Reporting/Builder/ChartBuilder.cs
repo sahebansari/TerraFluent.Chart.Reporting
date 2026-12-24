@@ -1529,6 +1529,7 @@ namespace TerraFluent.Chart.Reporting.Builder
             if (data is null) throw new ArgumentNullException(nameof(data));
             var series = new Series { Name = name, Type = ChartType.Bubble };
             series.BubbleData.AddRange(data);
+            PrepareXAxis(name, dates: false, numbers: series.BubbleData.Count > 0);
             configure?.Invoke(new SeriesBuilder(series));
             _series.Add(series);
             return this;

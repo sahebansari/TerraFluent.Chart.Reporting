@@ -333,6 +333,20 @@ public class NumericXTests
         Assert.Single(Regex.Matches(svg, "<rect clip-path"));
     }
 
+    /// <summary>Dots on the plot edge are drawn whole; those outside an explicit range stay hidden.</summary>
+    [Theory]
+    [InlineData(MarkerSymbol.Circle, "circle")]
+    [InlineData(MarkerSymbol.Diamond, "polygon")]
+    public void ScatterDots_AreCutOffOnlyOutsideTheAxis(MarkerSymbol symbol, string element)
+    {
+        foreach (var mode in new Func<ChartBuilder, ChartBuilder>[] { c => c.AsStatic(), c => c.AsAnimated().Animate() })
+        {
+            string svg = mode(Chart().XAxis(x => { x.Min = 0; x.Max = 10; })).HideLegend().Series(s => s
+                .AddScatter("s", new XYPoint[] { new(0, 0), new(5, 4), new(10, 8), new(12, 2) }, c => c.MarkerSymbol(symbol))).RenderToSvg();
+            Assert.Single(Regex.Matches(svg, $"<{element} [^>]*clip-path="));
+        }
+    }
+
     // ── Text ─────────────────────────────────────────────────────────────────
 
     [Fact]

@@ -356,6 +356,33 @@ public class TimeAxisTests
         Chart().XAxisTime().Series(s => s.AddLine("a", new[] { new XYPoint(Uneven[0].ToOADate(), 1) }).AddLine("b", date));
     }
 
+    /// <summary>The check covers the whole chart, however its series are added.</summary>
+    [Fact]
+    public void NumbersAndDates_CannotShareAnAxis_AcrossCalls()
+    {
+        var number = new[] { new XYPoint(1, 1) };
+        var bubble = new[] { new BubblePoint(1, 1, 1) };
+        ChartBuilder Dates() => Chart().Series(s => s.AddLine("a", Points(Uneven)));
+
+        Assert.Throws<ArgumentException>(() => Dates().Series(s => s.AddLine("b", number)));
+        Assert.Throws<ArgumentException>(() => Dates().Fork().Series(s => s.AddLine("b", number)));
+        Assert.Throws<ArgumentException>(() => Dates().Bind(new[] { 1, 2 }, b => b.X(i => i).AddLine("b", i => i)));
+        Assert.Throws<ArgumentException>(() => Dates().Series(s => s.AddBubble("b", bubble)));
+        Assert.Throws<ArgumentException>(() => Chart().Series(s => s.AddBubble("b", bubble)).Series(s => s.AddLine("a", Points(Uneven))));
+        Assert.Throws<ArgumentException>(() => Chart().Series(s => s.AddLine("b", number)).Series(s => s.AddLine("a", Points(Uneven))));
+
+        Dates().Series(s => s.AddLine("more dates", Points(Uneven)).AddLine("by position", new double[] { 1, 2, 3 }));
+        Dates().XAxisTime("d MMM").Series(s => s.AddLine("days", new[] { new XYPoint(Uneven[0].ToOADate(), 1) }));
+    }
+
+    [Fact]
+    public void Numbers_AreFineOnceTheDatesAreGone()
+    {
+        var chart = Chart().Series(s => s.AddLine("a", Points(Uneven))).ClearSeries()
+            .Series(s => s.AddLine("b", new XYPoint[] { new(1, 1), new(3, 2) }));
+        Assert.Equal(AxisType.Linear, chart.GetOptions().XAxis.Type);
+    }
+
     [Fact]
     public void DataQuality_ReportsValuesWithoutADate()
     {

@@ -64,8 +64,6 @@ namespace TerraFluent.Chart.Reporting.Builder
 
         internal List<Series> AllSeries => _series;
 
-        private bool _datesMadeTimeAxis;
-
         /// <summary>
         /// Turns the X axis into a time axis for a series with dates. Numbers and dates on one axis would
         /// put them tens of thousands of days apart, so that is refused, unless the chart asked for a time
@@ -74,16 +72,17 @@ namespace TerraFluent.Chart.Reporting.Builder
         internal void PrepareXAxis(string seriesName, bool dates, bool numbers)
         {
             bool isTime = _xAxis.Type == AxisType.Time;
-            bool clash = isTime
-                ? numbers && _datesMadeTimeAxis
-                : dates && (numbers || _series.Exists(s => s.XValues.Count > 0));
-            if (clash)
+            if (isTime && !_xAxis.IsTimeBecauseOfDates) return;
+
+            bool othersHaveX = _series.Exists(s => s.XValues.Count > 0 || s.BubbleData.Count > 0);
+            if ((dates && numbers) || (othersHaveX && (isTime ? numbers : dates)))
                 throw new ArgumentException($"Series '{seriesName}' puts numbers and dates on the same X axis. Use one of them for all points.");
 
+            if (numbers && isTime) _xAxis.Type = AxisType.Linear;   // the series with dates were removed
             if (!dates || isTime) return;
             if (_xAxis.Type == AxisType.DateTime) _xAxis.DateTimeLabelFormat = null;   // chosen for other labels
             _xAxis.Type = AxisType.Time;
-            _datesMadeTimeAxis = true;
+            _xAxis.IsTimeBecauseOfDates = true;
         }
     }
 }

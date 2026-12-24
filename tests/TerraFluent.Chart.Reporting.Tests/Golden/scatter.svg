@@ -36,18 +36,18 @@
   <text class="axis-label" x="415.0" y="260.0" text-anchor="middle" fill="#333333">May</text>
   <text class="axis-label" x="490.3" y="260.0" text-anchor="middle" fill="#333333">Jun</text>
   <line class="axis-line" x1="76" y1="244" x2="528" y2="244"/>
-  <circle clip-path="url(#pc-0-clip)" cx="113.7" cy="164.2" r="5" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="189.0" cy="139.5" r="5" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="264.3" cy="171.8" r="5" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="339.7" cy="109.1" r="5" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="415.0" cy="122.4" r="5" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="490.3" cy="92.0" r="5" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="113.7" cy="187.0" r="5" fill="#F7A35C" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="189.0" cy="190.8" r="5" fill="#F7A35C" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="264.3" cy="158.5" r="5" fill="#F7A35C" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="339.7" cy="168.0" r="5" fill="#F7A35C" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="415.0" cy="133.8" r="5" fill="#F7A35C" stroke="#FFFFFF" stroke-width="1.5"/>
-  <circle clip-path="url(#pc-0-clip)" cx="490.3" cy="145.2" r="5" fill="#F7A35C" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="113.7" cy="164.2" r="5" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="189.0" cy="139.5" r="5" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="264.3" cy="171.8" r="5" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="339.7" cy="109.1" r="5" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="415.0" cy="122.4" r="5" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="490.3" cy="92.0" r="5" fill="#7CB5EC" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="113.7" cy="187.0" r="5" fill="#F7A35C" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="189.0" cy="190.8" r="5" fill="#F7A35C" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="264.3" cy="158.5" r="5" fill="#F7A35C" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="339.7" cy="168.0" r="5" fill="#F7A35C" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="415.0" cy="133.8" r="5" fill="#F7A35C" stroke="#FFFFFF" stroke-width="1.5"/>
+  <circle cx="490.3" cy="145.2" r="5" fill="#F7A35C" stroke="#FFFFFF" stroke-width="1.5"/>
   <circle cx="242.0" cy="288.0" r="4.0" fill="#FFFFFF" stroke="#7CB5EC" stroke-width="2.0"/>
   <text class="legend-label" x="254.0" y="292.0" fill="#333333">North</text>
   <circle cx="308.0" cy="288.0" r="4.0" fill="#FFFFFF" stroke="#F7A35C" stroke-width="2.0"/>
